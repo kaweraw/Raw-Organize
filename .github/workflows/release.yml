@@ -1,0 +1,20 @@
+name: release
+# Cria os releases que faltam a partir do CHANGELOG.md (veja .github/scripts/release.py).
+on:
+  push:
+    branches: [main]
+    paths: ["CHANGELOG.md", ".claude-plugin/plugin.json", ".github/scripts/release.py",
+            ".github/workflows/release.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python3 .github/scripts/release.py
+        env:
+          GH_TOKEN: ${{ github.token }}

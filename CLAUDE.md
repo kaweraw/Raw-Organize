@@ -12,6 +12,8 @@ Plugin do Claude Code + CLI Python para organizar takes brutos de vídeo. Leia o
 - Heurísticas de nota ficam em `analyze.SCORING`. Mudou um peso? Atualize o teste em `tests/test_units.py`
   e a seção "Como a nota funciona" do README e do `skills/organizar-takes/reference.md`.
 - Novo subcomando no CLI → documente em `skills/organizar-takes/reference.md`.
+- Versão nova → suba o número (`tests/test_release.py` diz onde) e escreva a seção no topo do
+  `CHANGELOG.md`. Ao entrar na `main`, `.github/workflows/release.yml` cria o release sozinho.
 
 ## Testes
 
