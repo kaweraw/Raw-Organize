@@ -65,12 +65,15 @@ def slugify(text: str) -> str:
 
 
 def _read_memory(path: Path) -> str:
-    """A memória é editada à mão; editor antigo do Windows pode salvar em cp1252 em vez de UTF-8."""
+    """A memória é editada à mão; editor antigo do Windows pode salvar em cp1252 em vez de UTF-8.
+
+    Quebras de linha viram \\n (no Windows o arquivo tem \\r\\n), senão o desfazer não acha as linhas."""
     data = path.read_bytes()
     try:
-        return data.decode("utf-8")
+        text = data.decode("utf-8")
     except UnicodeDecodeError:
-        return data.decode("cp1252", errors="replace")
+        text = data.decode("cp1252", errors="replace")
+    return text.replace("\r\n", "\n")
 
 
 def _atomic_write(path: Path, text: str) -> None:

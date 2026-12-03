@@ -267,3 +267,17 @@ def test_every_scoring_weight_can_be_tuned_per_project():
     assert analyze.score_clip(sharp, 4.0, {"sharp_pts": 20})[0] - analyze.score_clip(sharp, 4.0)[0] == 12
     last = {"kind": "video", "duration": 5.0, "metrics": {}, "last_attempt": True}
     assert analyze.score_clip(last, None, {"last_attempt_pts": 0})[0] == analyze.SCORING["base"]
+
+
+def test_undo_removes_memory_lines_from_a_windows_file(tmp_path):
+    # no Windows o MEMORIA.md fica com \r\n (write_text ou editor); o desfazer precisa achar a linha mesmo assim
+    proj = _proj(tmp_path)
+    (proj.root / "00_ENTRADA").mkdir(exist_ok=True)
+    (proj.root / "00_ENTRADA" / "C0001.MP4").write_bytes(b"video")
+    catalog.discover(proj)
+    proj.save()
+    ops.name_clip(proj, "C0001.MP4", "Agachamento", "bom ângulo", by="ia")
+    mem = proj.root / "MEMORIA.md"
+    mem.write_bytes(mem.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+    ops.undo(proj)
+    assert "sugere nome **Agachamento**" not in _memory(proj)
