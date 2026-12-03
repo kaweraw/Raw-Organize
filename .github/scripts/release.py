@@ -39,7 +39,10 @@ def current_version() -> str:
 
 
 def _run(*cmd: str) -> str:
-    return subprocess.run(cmd, check=True, capture_output=True, text=True, cwd=ROOT).stdout
+    res = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT)
+    if res.returncode != 0:  # mostra o motivo no log do Actions em vez de só "exit status 1"
+        raise RuntimeError(f"{' '.join(cmd[:3])}: {(res.stderr or res.stdout).strip()}")
+    return res.stdout
 
 
 def main() -> None:
@@ -50,6 +53,7 @@ def main() -> None:
     repo = os.environ["GITHUB_REPOSITORY"]
     existing = set(_run("gh", "api", f"repos/{repo}/releases?per_page=100",
                         "--jq", ".[].tag_name").split())
+    failed = []
     for s in reversed(secs):  # da mais antiga para a mais nova: a última criada fica como "latest"
         if s["tag"] in existing:
             continue
@@ -62,9 +66,17 @@ def main() -> None:
         title = f"{s['tag']} — {s['title']}" if s["title"] else s["tag"]
         with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
             f.write(s["notes"] + "\n")
-        _run("gh", "release", "create", s["tag"], "--target", sha, "--title", title,
-             "--notes-file", f.name, f"--latest={'true' if is_current else 'false'}")
+        try:
+            _run("gh", "api", f"repos/{repo}/releases", "-f", f"tag_name={s['tag']}",
+                 "-f", f"target_commitish={sha}", "-f", f"name={title}", "-F", f"body=@{f.name}",
+                 "-f", f"make_latest={'true' if is_current else 'false'}")
+        except RuntimeError as e:
+            print(f"::error::não consegui criar {s['tag']}: {e}")
+            failed.append(s["tag"])
+            continue
         print(f"release criado: {title} ({sha[:7]})")
+    if failed:
+        sys.exit(f"Releases com erro: {', '.join(failed)}")
 
 
 if __name__ == "__main__":
