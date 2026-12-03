@@ -7,7 +7,7 @@ Importe material para um projeto raw-organize (skill `organizar-takes`).
 
 Argumentos: $ARGUMENTS
 
-1. Descubra o projeto (argumento, pasta atual ou `raw-organize projetos`). Se não existir, rode o fluxo de `/raw-organize:novo` antes.
+1. Descubra o projeto (argumento, pasta atual ou `"${CLAUDE_PLUGIN_ROOT}/bin/raw-organize" projetos`). Se não existir, rode o fluxo de `/raw-organize:novo` antes.
 2. Identifique o tipo de origem:
    - cartão de memória (`/Volumes/...` com `DCIM` ou `PRIVATE/M4ROOT`) → copiar com `--verificar`, nunca mover;
    - pasta no mesmo SSD do projeto → pergunte se pode mover (`--mover`, mais rápido, desfazível);

@@ -11,7 +11,7 @@ procura o projeto na pasta atual (ou nas pastas acima). Nomes registrados aceita
 | `abrir NOME` | Mostra a pasta e a memória do projeto |
 | `importar FONTES... [--mover] [--verificar] [--so-video] [--tipos video,audio,photo]` | Copia (ou move) pastas, cartões, `.zip`, `.rar`, `.7z` (inclusive RAR em partes) ou arquivos soltos para `00_ENTRADA/`. Nunca sobrescreve; rodar de novo continua uma importação interrompida |
 | `analisar [--forcar] [--jobs N] [--sem-folhas]` | Detecta câmera, mede qualidade, acha duplicados/cópias/especiais, gera folhas de contato e `_REVIEW/relatorio.html` |
-| `organizar [--layout L] [--so-video] [--aplicar]` | Mostra o plano de pastas; com `--aplicar`, move tudo (sidecars juntos) |
+| `organizar [--layout L] [--so-video] [--tipos video,audio,photo] [--aplicar]` | Mostra o plano de pastas; com `--aplicar`, move tudo (sidecars juntos) |
 | `nomear CLIPE "NOME" [--comentario T] [--por voce\|ia] [--no-disco]` | Nome pelo conteúdo. IA só sugere; o seu fica no relatório sem mexer no disco, a não ser com `--no-disco` |
 | `avaliar CLIPE [select\|usavel\|descarte\|especial] [--nota T] [--por voce\|ia]` | Força a classificação (você) ou registra sugestão (IA). CLIPE = id, nome ou caminho |
 | `pontuar [--select N] [--descarte M]` | Recalcula as notas com novos limiares (reroll da seleção) |
@@ -24,7 +24,7 @@ procura o projeto na pasta atual (ou nas pastas acima). Nomes registrados aceita
 | `exportar [--para davinci] [--com-descarte] [--instalar]` | Gera em `_REVIEW/davinci/` o script do Resolve (bins por categoria, nomes, comentários, cores, Good Take, timeline dos selects), `selects.fcpxml` e `metadados.csv`. `--instalar` põe o script no menu Workspace → Scripts |
 | `doctor` | Confere FFmpeg, ffprobe, blurdetect, exiftool e a ferramenta de `.rar/.7z` |
 
-FFmpeg fora do PATH: `RAW_ORGANIZE_FFMPEG_DIR=/pasta/do/ffmpeg`. Windows sem Git Bash: `bin\raw-organize.cmd`.
+FFmpeg fora do PATH: `RAW_ORGANIZE_FFMPEG_DIR=/pasta/do/ffmpeg`. Registro de projetos em outro lugar (padrão `~/.raw-organize`): `RAW_ORGANIZE_HOME=/pasta`. Windows sem Git Bash: `bin\raw-organize.cmd`.
 
 ## Layouts
 
@@ -67,7 +67,7 @@ Filosofia: a nota **tira o que é ruim**; os melhores saem da revisão visual + 
 | duração < 1,5 s (disparo acidental) / < 4 s / ≥ 8 s | −50 / −15 / +5 |
 | vídeo sem duração legível (corrompido ou incompleto) | −50 |
 | tela preta ≥ 90% / ≥ 30% dos quadros | −60 / −20 |
-| quase sem contraste (p90−p10 < 35, ou clara e chapada: luma > 170 e contraste < 50) | −45 |
+| quase sem contraste (p90−p10 < 35, ou < 20 em log; ou clara e chapada: luma > 170 e contraste < 50) | −45 |
 | pouco contraste (< 45, não vale para log) / contraste ok (≥ 60, log ≥ 35) | −10 / +5 |
 | sem detalhe (nenhuma borda nítida) | −20 |
 | sub/superexposto · altas luzes estouradas | −15 · −10 |

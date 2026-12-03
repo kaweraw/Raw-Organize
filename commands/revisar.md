@@ -14,5 +14,5 @@ Argumentos: $ARGUMENTS
 4. Junte os resultados numa tabela **Arquivo | Pasta sugerida | Nome sugerido | Comentário** e mostre onde a IA
    discorda da nota heurística.
 5. Pergunte quais sugestões aplicar (pasta e nome) e aplique só as aprovadas:
-   `raw-organize avaliar <id> <rating> --nota "..."` e `raw-organize nomear <id> "<nome>" --comentario "..."`
+   `"${CLAUDE_PLUGIN_ROOT}/bin/raw-organize" avaliar <id> <rating> -p "<projeto>" --nota "..."` e `"${CLAUDE_PLUGIN_ROOT}/bin/raw-organize" nomear <id> "<nome>" -p "<projeto>" --comentario "..."`
    (sem `--por ia`). Depois ofereça `/raw-organize:organizar`.

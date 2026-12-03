@@ -5,7 +5,30 @@ Cada versão aqui vira um release no GitHub automaticamente quando entra na `mai
 `.claude-plugin/plugin.json` (e nos outros lugares que o teste de versão aponta) e escreva a seção
 dela no topo deste arquivo.
 
+## v0.3.2 — Desfazer mais seguro
+
+Segunda revisão do código inteiro, em dois eixos: padrões do projeto e o que a documentação promete.
+
+### Correções
+- **Desfazer uma importação não apaga mais o único take quando o cartão foi formatado e regravado**
+  com os mesmos nomes: a cópia só sai se o original ainda for o mesmo arquivo (tamanho e data).
+  O mesmo vale para um `.zip`/`.rar` trocado por outro com o mesmo nome.
+- **Desfazer volta também os ajustes**: os limiares do `pontuar` e o layout do `organizar`
+  (antes só os clipes voltavam, e a próxima análise reaplicava os limiares novos).
+- `organizar --layout X --aplicar` sem nada para mover não troca mais o layout do projeto.
+- O resumo do `analisar` mostra como cada câmera foi detectada e com que confiança
+  (ex.: "Sony FX30 (XML da Sony, confiança alta): 12 takes").
+- Comandos `/raw-organize:voltar`, `projetos`, `revisar`, `importar` e `nomear` chamavam o CLI sem o
+  caminho do plugin e falhavam numa instalação normal.
+
+### Documentação
+- O layout `date` agora é oferecido na pergunta do `organizar`.
+- O prompt de material baixado não diz mais que `.rar` não é extraído.
+- `doctor` e a skill mostram o comando certo para o Windows (`winget install Gyan.FFmpeg`).
+- `reference.md`: `organizar --tipos`, o limiar de contraste do material log e `RAW_ORGANIZE_HOME`.
+
 ## v0.3.1 — Revisão completa
+<!-- commit: ade4570 -->
 
 Revisão do código inteiro, com um teste para cada bug encontrado.
 

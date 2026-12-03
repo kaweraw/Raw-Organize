@@ -19,7 +19,7 @@ Tipos: [só vídeo | vídeo e áudio | tudo, inclusive fotos]
 Como fazer:
 1. Antes de importar, me liste o que achou na origem (zips, vídeos, fotos, áudio, .rar) e confirme comigo.
 2. Copie, não mova: a pasta de origem tem que ficar intacta. Extraia os zips dentro do projeto.
-   Se tiver .rar, me avise (o plugin ainda não extrai).
+   .rar e .7z também entram (inclusive RAR em partes); se algum tiver senha ou estiver corrompido, me avise.
 3. Analise tudo e me mostre o resumo: câmeras, selects, usáveis, descarte, duplicados, cópias e especiais.
 4. Rode a revisão visual com os subagentes e me mostre os melhores takes com o motivo de cada um.
 5. Me mostre o plano de pastas e só aplique depois que eu disser "pode".

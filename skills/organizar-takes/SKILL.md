@@ -66,6 +66,7 @@ Referência completa dos subcomandos: [reference.md](reference.md).
      **Sugira este quando houver uma câmera só.**
    - `rating` — seleção e, dentro, uma pasta por câmera (multicâmera).
    - `camera` — câmera como pasta principal (FX30/2026-11-20/...).
+   - `date` — data como pasta principal (2026-11-20/FX30/...), bom para viagem ou vários dias.
    Pergunte também se as fotos devem ser organizadas ou ficar onde estão (`--so-video`).
    Depois: `RO organizar -p <projeto> --layout <x>` → mostre o plano → confirmação → `--aplicar`.
    Duplicados (98), cópias (97) e especiais (06) sempre vão para as pastas deles.
@@ -114,7 +115,7 @@ cada take pela folha de contato (12 quadros em grade) e anotam conteúdo e probl
 ## Problemas comuns
 
 - `ffprobe não encontrado` → `RO doctor`. Mac: `brew install ffmpeg` · Windows:
-  `winget install ffmpeg`. FFmpeg numa pasta própria: variável `RAW_ORGANIZE_FFMPEG_DIR=<pasta>`.
+  `winget install Gyan.FFmpeg`. FFmpeg numa pasta própria: variável `RAW_ORGANIZE_FFMPEG_DIR=<pasta>`.
   `exiftool` é opcional e melhora a detecção de Canon/Panasonic e fotos.
 - Windows: o Claude Code usa Git Bash, então `"${CLAUDE_PLUGIN_ROOT}/bin/raw-organize"` funciona igual.
   No Prompt de Comando, use `bin\raw-organize.cmd`.

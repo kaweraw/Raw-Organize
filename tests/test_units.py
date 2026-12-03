@@ -156,7 +156,8 @@ def test_saving_settings_never_wipes_clips(tmp_path):
     fresh.save()
     fresh.snapshot("op-x")
     assert "abc" in Project(proj.root).clips
-    assert "abc" in __import__("json").loads((proj.state / "snapshots" / "op-x.json").read_text(encoding="utf-8"))["clips"]
+    snap = __import__("json").loads((proj.state / "snapshots" / "op-x.json").read_text(encoding="utf-8"))
+    assert "abc" in snap["clips"]["clips"] and snap["settings"]["layout"] == "selecao"
 
 
 def test_missing_metrics_are_not_called_no_detail():

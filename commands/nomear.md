@@ -9,7 +9,7 @@ Argumentos: $ARGUMENTS
 
 - Se vieram clipe e nome: confirme com o usuário e rode
   `"${CLAUDE_PLUGIN_ROOT}/bin/raw-organize" nomear <clipe> "<nome>" [--comentario "..."] -p "<projeto>"`.
-- Senão: se os takes ainda não têm `nome_sugerido_ia` (veja `raw-organize lote`), rode a revisão com subagentes
+- Senão: se os takes ainda não têm `nome_sugerido_ia` (veja `"${CLAUDE_PLUGIN_ROOT}/bin/raw-organize" lote -p "<projeto>"`), rode a revisão com subagentes
   (`/raw-organize:revisar`). Depois mostre a tabela **Arquivo | Pasta | Nome sugerido | Comentário** e pergunte
   quais aceitar ou mudar. Aplique só os aprovados.
 - O nome fica no relatório e na exportação, **sem mudar o arquivo no disco**. Pergunte se o usuário também
