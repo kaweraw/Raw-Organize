@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+# Wrapper do CLI (Mac, Linux e Git Bash no Windows — é o shell que o Claude Code usa no Windows).
+# Chamado pelo plugin como "${CLAUDE_PLUGIN_ROOT}/bin/raw-organize" ou direto no terminal.
+DIR="$(cd "$(dirname "$0")/.." && pwd)"
+case "$(uname -s 2>/dev/null)" in
+  MINGW*|MSYS*|CYGWIN*)  # Python do Windows espera C:\... separado por ";"
+    export PYTHONPATH="$(cygpath -w "$DIR/scripts" 2>/dev/null || echo "$DIR/scripts")${PYTHONPATH:+;$PYTHONPATH}" ;;
+  *) export PYTHONPATH="$DIR/scripts${PYTHONPATH:+:$PYTHONPATH}" ;;
+esac
+for py in python3 python py; do
+  if command -v "$py" >/dev/null 2>&1 && "$py" -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>/dev/null; then
+    exec "$py" -m raw_organize "$@"
+  fi
+done
+echo "raw-organize: Python 3.9+ não encontrado. Mac: brew install python · Windows: winget install Python.Python.3.12" >&2
+exit 1

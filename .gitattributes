@@ -1,0 +1,5 @@
+* text=auto
+*.cmd text eol=crlf
+bin/raw-organize text eol=lf
+*.sh text eol=lf
+*.png binary
