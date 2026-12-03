@@ -109,10 +109,12 @@ def make_fuji_card(root: Path) -> Path:
 def make_hdr_sdr_pair(root: Path) -> Path:
     """Mesmo take em HLG 120 fps (iPhone) e reexportado em SDR 709 30 fps, como no ZANCA."""
     d = root / "ZANCA_ZIP"
-    _encode(d / "IMG_1639.MOV", 4, "640x360", 120,
-            ["-color_trc", "arib-std-b67", "-color_primaries", "bt2020", "-colorspace", "bt2020nc"])
-    _encode(d / "0ebbce82_download.mp4", 4, "640x360", 30,
-            ["-color_trc", "bt709", "-color_primaries", "bt709", "-colorspace", "bt709"])
+    # setparams marca a cor nos quadros: o FFmpeg 9 ignora -color_trc quando o quadro já traz cor
+    for name, rate, trc, prim, space in (("IMG_1639.MOV", 120, "arib-std-b67", "bt2020", "bt2020nc"),
+                                         ("0ebbce82_download.mp4", 30, "bt709", "bt709", "bt709")):
+        _encode(d / name, 4, "640x360", rate,
+                ["-vf", f"setparams=color_trc={trc}:color_primaries={prim}:colorspace={space}",
+                 "-color_trc", trc, "-color_primaries", prim, "-colorspace", space])
     return d
 
 

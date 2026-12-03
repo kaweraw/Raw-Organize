@@ -126,13 +126,13 @@ def test_zip_slip_blocked(tmp_path):
 def test_project_memory_and_registry(tmp_path):
     proj = Project.create(tmp_path / "Zanca", "Zanca", "cliente", "Zanca", briefing := None)
     mem = proj.root / MEMORY_FILE
-    assert "Cliente: **Zanca**" in mem.read_text()
-    assert "@MEMORIA.md" in (proj.root / "CLAUDE.md").read_text()
+    assert "Cliente: **Zanca**" in mem.read_text(encoding="utf-8")
+    assert "@MEMORIA.md" in (proj.root / "CLAUDE.md").read_text(encoding="utf-8")
     proj.append_memory("Preferências e decisões", "cliente prefere planos abertos")
-    text = mem.read_text()
+    text = mem.read_text(encoding="utf-8")
     mem.write_text(text.replace("## Briefing e contexto", "## Briefing e contexto\n\nNota manual minha."))
     proj.write_memory()  # regenera a parte automática sem apagar o que é manual
-    final = mem.read_text()
+    final = mem.read_text(encoding="utf-8")
     assert "Nota manual minha." in final and "cliente prefere planos abertos" in final
     assert resolve("zan").root == proj.root  # acha por nome parcial no registro
 
@@ -147,7 +147,7 @@ def test_saving_settings_never_wipes_clips(tmp_path):
     fresh.save()
     fresh.snapshot("op-x")
     assert "abc" in Project(proj.root).clips
-    assert "abc" in __import__("json").loads((proj.state / "snapshots" / "op-x.json").read_text())["clips"]
+    assert "abc" in __import__("json").loads((proj.state / "snapshots" / "op-x.json").read_text(encoding="utf-8"))["clips"]
 
 
 def test_missing_metrics_are_not_called_no_detail():

@@ -48,9 +48,9 @@ def test_full_flow_and_undo(dump, tmp_path):
     ops.rate(proj, "C0004", "select", "cliente quer esse plano", by="voce")
     ops.apply_plan(proj, ops.plan(proj))
     assert (proj.root / "01_SELECTS/FX30/C0004.MP4").exists()
-    assert "cliente quer esse plano" in (proj.root / "MEMORIA.md").read_text()
+    assert "cliente quer esse plano" in (proj.root / "MEMORIA.md").read_text(encoding="utf-8")
 
-    html = report.build(proj).read_text()
+    html = report.build(proj).read_text(encoding="utf-8")
     assert "C0004.MP4" in html and "manual" in html
 
     ops.undo(proj, e["id"])                                    # volta para antes de organizar
