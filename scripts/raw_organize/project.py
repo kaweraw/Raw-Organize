@@ -42,6 +42,15 @@ def slugify(text: str) -> str:
     return re.sub(r"[\s]+", "_", text) or "Projeto"
 
 
+def _read_memory(path: Path) -> str:
+    """A memória é editada à mão; editor antigo do Windows pode salvar em cp1252 em vez de UTF-8."""
+    data = path.read_bytes()
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data.decode("cp1252", errors="replace")
+
+
 def _atomic_write(path: Path, text: str) -> None:
     """Grava num temporário e troca: um corte de energia nunca deixa o estado pela metade."""
     tmp = path.with_name(path.name + ".tmp")
@@ -244,7 +253,7 @@ class Project:
         path = self.root / MEMORY_FILE
         auto = self._render_auto()
         if path.exists():
-            text = path.read_text(encoding="utf-8")
+            text = _read_memory(path)
             if AUTO_START in text and AUTO_END in text:
                 pre, rest = text.split(AUTO_START, 1)
                 _, post = rest.split(AUTO_END, 1)
@@ -270,7 +279,7 @@ class Project:
         path = self.root / MEMORY_FILE
         if not path.exists():
             self.write_memory()
-        content = path.read_text(encoding="utf-8")
+        content = _read_memory(path)
         header = f"## {section}"
         line = f"- {now_iso()[:16].replace('T', ' ')} — {text}\n"
         if header in content:

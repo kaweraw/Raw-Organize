@@ -130,11 +130,20 @@ def test_project_memory_and_registry(tmp_path):
     assert "@MEMORIA.md" in (proj.root / "CLAUDE.md").read_text(encoding="utf-8")
     proj.append_memory("Preferências e decisões", "cliente prefere planos abertos")
     text = mem.read_text(encoding="utf-8")
-    mem.write_text(text.replace("## Briefing e contexto", "## Briefing e contexto\n\nNota manual minha."))
+    mem.write_text(text.replace("## Briefing e contexto", "## Briefing e contexto\n\nNota manual minha."), encoding="utf-8")
     proj.write_memory()  # regenera a parte automática sem apagar o que é manual
     final = mem.read_text(encoding="utf-8")
     assert "Nota manual minha." in final and "cliente prefere planos abertos" in final
     assert resolve("zan").root == proj.root  # acha por nome parcial no registro
+
+
+def test_memory_edited_in_cp1252_is_kept(tmp_path):
+    proj = Project.create(tmp_path / "Zanca", "Zanca", "cliente", "Zanca", None)
+    mem = proj.root / MEMORY_FILE
+    text = mem.read_text(encoding="utf-8") + "\nObservação à mão.\n"
+    mem.write_bytes(text.encode("cp1252"))  # Bloco de Notas antigo salva o arquivo todo em cp1252
+    proj.write_memory()
+    assert "Observação à mão." in mem.read_text(encoding="utf-8")
 
 
 def test_saving_settings_never_wipes_clips(tmp_path):
