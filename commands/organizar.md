@@ -9,7 +9,8 @@ Argumentos: $ARGUMENTS
 
 1. Pergunte o layout com AskUserQuestion (se não veio nos argumentos):
    `selecao` (só seleção, sem pasta de câmera; sugira quando houver uma câmera só),
-   `rating` (seleção + pasta por câmera) ou `camera` (câmera como pasta principal).
+   `rating` (seleção + pasta por câmera), `camera` (câmera como pasta principal) ou
+   `date` (data como pasta principal, depois câmera).
    Se houver fotos, pergunte se elas também devem ser organizadas ou ficar onde estão (`--so-video`).
    Rode a simulação: `"${CLAUDE_PLUGIN_ROOT}/bin/raw-organize" organizar -p "<projeto>" --layout <x> [--so-video]`.
 2. Mostre o resumo (quantos arquivos vão para cada pasta) e qualquer coisa estranha (muitos descartes, câmera DESCONHECIDA).

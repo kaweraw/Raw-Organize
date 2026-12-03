@@ -1,6 +1,6 @@
 {
   "name": "raw-organize",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Organiza takes brutos de vídeo (cartão, SSD, zip, rar, Drive): detecta a câmera (Sony FX30/A7, Fuji, Canon...), separa selects/usáveis/descarte, revisa com subagentes e guarda a memória de cada projeto/cliente e exporta para o DaVinci Resolve.",
   "author": {
     "name": "kaweraw"

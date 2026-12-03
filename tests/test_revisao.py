@@ -131,3 +131,85 @@ def test_resolve_install_name_is_safe_on_windows(tmp_path, monkeypatch):
     name = Path(res["instalado"]).name
     assert Path(res["instalado"]).parent == tmp_path / "Scripts"
     assert not set(name) & set(':/\\?*"<>|')
+
+
+# ---- segunda rodada (revisão em dois eixos: padrões e spec)
+
+def test_undo_keeps_the_copy_when_the_card_was_reformatted(tmp_path, capsys):
+    # cartão formatado e regravado: mesmo nome na origem, outro take. Desfazer não pode apagar a cópia.
+    card = tmp_path / "CARTAO" / "DCIM"
+    card.mkdir(parents=True)
+    (card / "C0001.MP4").write_bytes(b"take antigo")
+    proj = _proj(tmp_path)
+    ops.ingest(proj, [tmp_path / "CARTAO"])
+    copy = next((proj.root / "00_ENTRADA").rglob("C0001.MP4"))
+    (card / "C0001.MP4").write_bytes(b"take novo, outro conteudo")
+    ops.undo(proj)
+    assert copy.read_bytes() == b"take antigo"
+    assert "não é mais o mesmo" in capsys.readouterr().err
+
+
+def test_undo_keeps_extracted_files_when_the_zip_was_replaced(tmp_path, capsys):
+    src = tmp_path / "Downloads"
+    src.mkdir()
+    z = _zip(src / "cartao.zip", {"DCIM/C0001.MP4": b"video"})
+    proj = _proj(tmp_path)
+    ops.ingest(proj, [z])
+    extracted = next((proj.root / "00_ENTRADA").rglob("C0001.MP4"))
+    _zip(z, {"DCIM/OUTRO.MP4": b"outro material, outro tamanho"})
+    ops.undo(proj)
+    assert extracted.read_bytes() == b"video"
+    assert "não é mais o mesmo" in capsys.readouterr().err
+
+
+def test_undo_of_pontuar_brings_back_the_old_thresholds(tmp_path):
+    from raw_organize import cli
+    proj = _proj(tmp_path)
+    cli.main(["pontuar", "-p", str(proj.root), "--select", "90"])
+    assert Project(proj.root).meta["scoring"]["select"] == 90
+    ops.undo(Project(proj.root))
+    assert "select" not in (Project(proj.root).meta.get("scoring") or {})
+
+
+def test_undo_of_organizar_brings_back_the_old_layout(tmp_path):
+    from raw_organize import cli
+    proj = _proj(tmp_path)
+    (proj.root / "00_ENTRADA").mkdir(exist_ok=True)
+    (proj.root / "00_ENTRADA" / "C0001.MP4").write_bytes(b"video")
+    ops.discover(proj)
+    proj.save()
+    before = proj.meta["layout"]
+    cli.main(["organizar", "-p", str(proj.root), "--layout", "camera", "--aplicar"])
+    assert Project(proj.root).meta["layout"] == "camera"
+    ops.undo(Project(proj.root))
+    assert Project(proj.root).meta["layout"] == before
+
+
+def test_layout_is_not_saved_when_there_is_nothing_to_move(tmp_path):
+    from raw_organize import cli
+    proj = _proj(tmp_path)
+    before = proj.meta["layout"]
+    cli.main(["organizar", "-p", str(proj.root), "--layout", "camera", "--aplicar"])
+    assert Project(proj.root).meta["layout"] == before
+
+
+def test_analysis_summary_says_how_each_camera_was_detected(tmp_path, capsys):
+    from raw_organize import cli
+    proj = _proj(tmp_path)
+    proj.clips["a"] = {"id": "a", "path": "00_ENTRADA/C0001.MP4", "kind": "video", "rating": "usavel",
+                       "score": 60, "camera": {"label": "FX30", "name": "Sony FX30",
+                                               "source": "sony-xml", "confidence": "alta"}}
+    cli._print_summary(proj)
+    assert "Sony FX30 (XML da Sony, confiança alta)" in capsys.readouterr().out
+
+
+def test_old_snapshots_still_restore(tmp_path):
+    # projetos criados antes desta versão têm snapshots só com os clipes
+    import json
+    proj = _proj(tmp_path)
+    (proj.state / "snapshots").mkdir(exist_ok=True)
+    (proj.state / "snapshots" / "op-velha.json").write_text(
+        json.dumps({"clips": {"abc": {"id": "abc", "path": "x.MOV", "kind": "video"}}}), encoding="utf-8")
+    layout = proj.meta["layout"]
+    assert proj.restore_snapshot("op-velha")
+    assert "abc" in proj.clips and proj.meta["layout"] == layout

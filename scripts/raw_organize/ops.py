@@ -59,6 +59,15 @@ def _same_file(a: Path, b: Path) -> bool:
     return sa.st_size == sb.st_size and int(sa.st_mtime) == int(sb.st_mtime)
 
 
+def _stamp(path: Path) -> list[int] | None:
+    """Tamanho e data do arquivo: o desfazer confere se o compactado de origem ainda é o mesmo."""
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    return [st.st_size, int(st.st_mtime)]
+
+
 def _zip_members(zf: zipfile.ZipFile, dest: Path):
     """Itera os membros válidos de um zip, bloqueando caminhos que escapam da pasta (zip slip)."""
     dest = dest.resolve()
@@ -369,7 +378,8 @@ def _put_extracted(proj: Project, rec: Recorder, archive: Path, target: Path, si
             return
         target = _unique(target, set())
     target.parent.mkdir(parents=True, exist_ok=True)
-    rec.begin({"type": "extract", "src": str(archive), "dst": proj.rel(target)})
+    rec.begin({"type": "extract", "src": str(archive), "src_stamp": _stamp(archive),
+               "dst": proj.rel(target)})
     write(target)
     rec.done()
     counts["extraidos"] += 1
@@ -783,9 +793,12 @@ def undo(proj: Project, op_id: str | None = None) -> list[dict]:
                 else:
                     warnings.append(f"não consegui voltar {a['dst']} -> {a['src']}")
             elif a["type"] == "copy":
-                if dst.exists() and src.exists():
+                # só apaga a cópia se o original ainda é o mesmo arquivo (cartão pode ter sido regravado)
+                if dst.exists() and _same_file(src, dst):
                     dst.unlink()
                     emptied.add(dst.parent)
+                elif dst.exists() and src.exists():
+                    warnings.append(f"mantive {a['dst']}: o original não é mais o mesmo arquivo")
                 elif dst.exists():
                     warnings.append(f"mantive {a['dst']}: o original não existe mais")
             elif a["type"] == "extract":
@@ -793,6 +806,8 @@ def undo(proj: Project, op_id: str | None = None) -> list[dict]:
                     fp = proj.abs(f)
                     if fp.is_file() and not src.exists():
                         warnings.append(f"mantive {f}: o compactado original não existe mais")
+                    elif fp.is_file() and a.get("src_stamp") and _stamp(src) != a["src_stamp"]:
+                        warnings.append(f"mantive {f}: o compactado original não é mais o mesmo")
                     elif fp.is_file():
                         fp.unlink()
                         emptied.add(fp.parent)

@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from . import __version__, archives, davinci, ops, probe, report
-from .project import MEMORY_FILE, Project, load_registry, register, resolve, slugify
+from .project import MEMORY_FILE, Project, load_registry, new_op_id, register, resolve, slugify
 
 RATINGS = ("select", "usavel", "descarte", "especial")
 
@@ -109,6 +109,9 @@ def _print_summary(proj: Project):
             why = "; ".join(c.get("reasons", [])[:3])
             score = c.get("score", "")
             print(f"  {score:>3}  {Path(c['path']).name:<28} {cam:<10} {why}")
+    cams = _cameras(c for c in clips if c.get("kind") == "video" and not c.get("duplicate_of"))
+    if cams:
+        print("\nCÂMERAS: " + " · ".join(cams))
     photos = [c for c in clips if c.get("kind") == "photo" and not c.get("duplicate_of")]
     audio = [c for c in clips if c.get("kind") == "audio" and not c.get("duplicate_of")]
     if photos:
@@ -123,12 +126,28 @@ def _print_summary(proj: Project):
         print(f"\nÁUDIO ({len(audio)}): " + ", ".join(Path(c["path"]).name for c in audio[:10]))
 
 
+SOURCES = {"sony-xml": "XML da Sony", "exiftool": "exiftool", "ffprobe": "metadados do arquivo",
+           "nome/pasta": "nome do arquivo/pasta", "nenhuma": "não detectada"}
+
+
+def _cameras(clips) -> list[str]:
+    """'Sony FX30 (XML da Sony, confiança alta): 12 takes', uma por câmera."""
+    by_name: dict[str, list[dict]] = {}
+    for c in clips:
+        cam = c.get("camera") or {}
+        if cam:
+            by_name.setdefault(cam.get("name") or "?", []).append(cam)
+    out = []
+    for name, cams in sorted(by_name.items()):
+        cam = max(cams, key=lambda x: sum(y.get("source") == x.get("source") for y in cams))
+        how = SOURCES.get(cam.get("source"), cam.get("source") or "?")
+        out.append(f"{name} ({how}, confiança {cam.get('confidence') or '?'}): {len(cams)} takes")
+    return out
+
+
 def cmd_organizar(a):
     proj = resolve(a.projeto)
     kinds = _kinds(a)
-    if a.layout and a.aplicar:
-        proj.meta["layout"] = a.layout  # só fica gravado quando aplica (simular não muda o projeto)
-        proj.save()
     moves = ops.plan(proj, layout=a.layout, kinds=kinds)
     if not moves:
         print("Tudo já está no lugar."); return
@@ -136,6 +155,10 @@ def cmd_organizar(a):
     if not a.aplicar:
         print("\n(simulação — nada foi movido. Rode com --aplicar para executar.)"); return
     e = ops.apply_plan(proj, moves)
+    if a.layout:  # só fica gravado depois de aplicar; o snapshot da operação guarda o anterior
+        proj.meta["layout"] = a.layout
+        proj.save()
+        proj.write_memory()
     report.build(proj)
     print(f"\n[{e['id']}] organizar: {e['summary']}  ·  desfazer: raw-organize voltar {e['id']}")
 
@@ -188,14 +211,13 @@ def cmd_nomear(a):
 
 def cmd_pontuar(a):
     proj = resolve(a.projeto)
+    op = new_op_id()
+    proj.snapshot(op)  # antes de mudar os limiares: desfazer volta os antigos
     sc = proj.meta.setdefault("scoring", {})
     if a.select is not None:
         sc["select"] = a.select
     if a.descarte is not None:
         sc["discard"] = a.descarte
-    from .project import new_op_id
-    op = new_op_id()
-    proj.snapshot(op)
     ops.rescore(proj)
     ops._finish_op(proj, op, "pontuar", [], f"limiares select≥{sc.get('select', 75)} descarte<{sc.get('discard', 45)}")
     report.build(proj)
@@ -270,7 +292,8 @@ def cmd_doctor(a):
     found = archives.tools()
     print(f"rar/7z    {found[0][1] if found else 'opcional, não instalado — ' + archives.INSTALL_HINT}")
     print(f"python    {sys.version.split()[0]}")
-    print("\nTudo certo." if ok else "\nInstale o que falta: macOS → brew install ffmpeg exiftool")
+    print("\nTudo certo." if ok else "\nInstale o que falta: Mac → brew install ffmpeg exiftool · "
+          "Windows → winget install Gyan.FFmpeg OliverBetz.ExifTool")
     sys.exit(0 if ok else 1)
 
 

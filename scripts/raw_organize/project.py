@@ -26,6 +26,7 @@ BUCKETS = {
     "other": "99_OUTROS",
 }
 INBOX = "00_ENTRADA"
+SNAPSHOT_SETTINGS = ("scoring", "layout")  # ajustes que o desfazer também volta
 REVIEW_DIR = "_REVIEW"
 
 
@@ -238,14 +239,26 @@ class Project:
         _atomic_write(self.state / "journal.jsonl", "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in entries))
 
     def snapshot(self, op_id: str) -> None:
+        """Fotografa os clipes e os ajustes que uma operação pode mudar (limiares, layout)."""
         self.clips  # garante que a lista atual foi carregada antes de fotografar
-        _atomic_write(self.state / "snapshots" / f"{op_id}.json", json.dumps(self._clips, ensure_ascii=False))
+        settings = {k: self.meta[k] for k in SNAPSHOT_SETTINGS if k in self.meta}
+        _atomic_write(self.state / "snapshots" / f"{op_id}.json",
+                      json.dumps({"clips": self._clips, "settings": settings}, ensure_ascii=False))
 
     def restore_snapshot(self, op_id: str) -> bool:
         p = self.state / "snapshots" / f"{op_id}.json"
         if not p.exists():
             return False
-        self._clips = json.loads(p.read_text(encoding="utf-8"))
+        data = json.loads(p.read_text(encoding="utf-8"))
+        if "settings" not in data:  # formato antigo: só os clipes
+            data = {"clips": data, "settings": None}
+        self._clips = data["clips"]
+        if data["settings"] is not None:
+            for k in SNAPSHOT_SETTINGS:
+                if k in data["settings"]:
+                    self.meta[k] = data["settings"][k]
+                else:
+                    self.meta.pop(k, None)
         return True
 
     # ---- memória
