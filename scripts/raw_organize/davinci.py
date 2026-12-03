@@ -19,18 +19,9 @@ from fractions import Fraction
 from pathlib import Path
 from xml.sax.saxutils import escape, quoteattr
 
-from .project import REVIEW_DIR, Project
+from .project import CATEGORIES, REVIEW_DIR, Project, camera_label, rating_of
 
-BINS = [  # (categoria, bin no Resolve, cor do clipe)
-    ("select", "01 SELECTS", "Green"),
-    ("usavel", "02 USÁVEIS", "Yellow"),
-    ("descarte", "03 DESCARTE", "Orange"),
-    ("especial", "06 ESPECIAIS", "Purple"),
-    ("copia", "97 CÓPIAS", "Brown"),
-    ("audio", "04 ÁUDIO", "Blue"),
-]
-LABELS = {"select": "Select", "usavel": "Usável", "descarte": "Descarte", "especial": "Especial",
-          "copia": "Cópia", "audio": "Áudio"}
+BINS = [(k, c.resolve_bin, c.resolve_color) for k, c in CATEGORIES.items() if c.resolve_bin]
 
 
 def category(clip: dict) -> str | None:
@@ -39,7 +30,7 @@ def category(clip: dict) -> str | None:
         return "audio"
     if clip.get("kind") != "video":
         return None
-    rating = clip.get("rating_override") or clip.get("rating") or "usavel"
+    rating = rating_of(clip, "usavel")
     return None if rating == "duplicado" else rating
 
 
@@ -50,13 +41,13 @@ def _items(proj: Project, include_discard: bool) -> list[dict]:
         path = proj.abs(c["path"])
         if not cat or (cat == "descarte" and not include_discard) or not path.exists():
             continue
-        cam = (c.get("camera") or {}).get("label")
+        cam = camera_label(c, "")
         reasons = "; ".join(c.get("reasons", [])[:3])
         comment = " — ".join(x for x in (c.get("comment"), reasons) if x)
         out.append({
             "path": str(path.resolve()), "file": path.name, "dir": str(path.resolve().parent),
             "name": c.get("display_name") or path.stem, "category": cat,
-            "comment": comment, "keywords": [x for x in (LABELS[cat], cam) if x],
+            "comment": comment, "keywords": [x for x in (CATEGORIES[cat].label, cam) if x],
             "good_take": cat == "select", "duration": c.get("duration") or 0,
             "fps": c.get("fps") or 24, "has_audio": bool(c.get("has_audio")) or cat == "audio",
             "width": c.get("width") or 1920, "height": c.get("height") or 1080,

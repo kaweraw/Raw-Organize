@@ -8,7 +8,7 @@
 Plugin para o Claude Code que importa, analisa e organiza takes brutos de vídeo.
 
 [![testes](https://github.com/kaweraw/Raw-Organize/actions/workflows/tests.yml/badge.svg)](https://github.com/kaweraw/Raw-Organize/actions/workflows/tests.yml)
-[![versão](https://img.shields.io/badge/versão-0.3.2-6E56CF)](https://github.com/kaweraw/Raw-Organize/releases)
+[![versão](https://img.shields.io/badge/versão-0.3.3-6E56CF)](https://github.com/kaweraw/Raw-Organize/releases)
 ![Mac e Windows](https://img.shields.io/badge/Mac%20·%20Windows%20·%20Linux-111111)
 ![DaVinci Resolve](https://img.shields.io/badge/exporta-DaVinci%20Resolve-E84A27)
 ![licença](https://img.shields.io/badge/licença-MIT-2EA043)
@@ -365,9 +365,10 @@ scripts/raw_organize/    motor em Python (só stdlib + FFmpeg)
   cameras.py   detecção de câmera
   analyze.py   métricas, nota, especiais, impressão digital (dHash)
   archives.py  .rar e .7z pelo tar do sistema, 7-Zip, unrar ou unar
-  ops.py       importar, analisar, duplicados, cópias, organizar, nomear, desfazer
+  ops.py       tudo que mexe em arquivo: importar, organizar, nomear, avaliar, desfazer
+  catalog.py   analisar: registra arquivos, mede, acha duplicados e cópias, dá a nota
   davinci.py   script do Resolve, FCPXML e CSV
-  project.py   estado, registro, MEMORIA.md, trava
+  project.py   estado, categorias, registro, MEMORIA.md, trava
   report.py    relatório HTML
   cli.py       subcomandos
 tests/                   pytest + material falso (cartão FX30, zip A7 IV, cartão Fuji, rar, 7z)

@@ -78,6 +78,8 @@ Filosofia: a nota **tira o que é ruim**; os melhores saem da revisão visual + 
 
 ≥ 75 = select, ≥ 45 = usável, abaixo = descarte. Ruído não conta como nitidez: em imagem sem
 contraste a nitidez é ignorada. Limiares por projeto via `pontuar`.
+Cada número da tabela tem nome em `analyze.SCORING` (ex.: `too_short_pts`, `sharp_pts`) e pode ser
+trocado por projeto em `meta.scoring` (`.raw-organize/project.json`).
 
 Categorias que não dependem da nota:
 - **especial**: resolução de foto (3:2 ou 4:3, ≥ 3000 px) + duração exata ≤ 3 s.

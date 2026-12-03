@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from raw_organize import archives, ops
+from raw_organize import archives, catalog, ops
 from raw_organize.project import Project
 
 DATA = Path(__file__).parent / "data"
@@ -82,7 +82,7 @@ def test_rar_dropped_in_project_folder_is_extracted_in_place(tmp_path, monkeypat
     ops.ingest(proj, [root])
     assert calls == ["material.part1.rar"]               # a parte 2 é lida junto com a 1
     assert (root / "material" / "DCIM" / "C0001.MP4").exists()
-    ops.discover(proj)
+    catalog.discover(proj)
     dsts = {Path(m["src"]).name: m["dst"] for m in ops.plan(proj, layout="selecao")}
     assert dsts["material.part1.rar"].startswith("99_OUTROS/ZIPS/")
     assert dsts["material.part2.rar"].startswith("99_OUTROS/ZIPS/")

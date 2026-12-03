@@ -5,7 +5,29 @@ Cada versão aqui vira um release no GitHub automaticamente quando entra na `mai
 `.claude-plugin/plugin.json` (e nos outros lugares que o teste de versão aponta) e escreva a seção
 dela no topo deste arquivo.
 
+## v0.3.3 — Memória limpa no desfazer e código arrumado
+
+O que ficou da segunda revisão.
+
+### Correções
+- **Desfazer tira do `MEMORIA.md` as anotações que a operação escreveu** (notas de `avaliar` e
+  sugestões de nome do `nomear`). O que você escreveu à mão fica.
+- **`MEMORIA.md` sem as marcas automáticas não é mais reescrito do zero**: se você apagou as marcas,
+  o bloco automático volta no topo e suas notas ficam.
+- **`.zip` corrompido ou malicioso não derruba mais a importação**: vira aviso e o resto entra,
+  como já acontecia com `.rar`/`.7z`.
+- O resumo do `analisar` mostra "USÁVEL" com acento.
+
+### Por dentro
+- Todos os pesos da nota têm nome em `analyze.SCORING` (ex.: `too_short_pts`, `sharp_pts`) e podem
+  ser trocados por projeto. Nenhum valor mudou.
+- Uma tabela só de categorias (pasta, rótulo, bin e cor no Resolve) em vez de quatro.
+- A análise (registrar, medir, duplicados, cópias, nota) saiu do `ops.py` para o `catalog.py`;
+  o `ops.py` ficou só com o que mexe em arquivo.
+- Código sem uso removido.
+
 ## v0.3.2 — Desfazer mais seguro
+<!-- commit: 85f462b -->
 
 Segunda revisão do código inteiro, em dois eixos: padrões do projeto e o que a documentação promete.
 

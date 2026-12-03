@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from conftest import needs_ffmpeg
-from raw_organize import cameras, ops
+from raw_organize import cameras, catalog, ops
 from raw_organize.project import Project
 
 pytestmark = needs_ffmpeg
@@ -48,7 +48,7 @@ def test_ffdb_file_name_identifies_fuji_model(tmp_path):
 def test_fuji_card_with_custom_prefix_is_detected_as_xh2s(media, tmp_path):
     proj = _proj(tmp_path)
     ops.ingest(proj, [media / "FUJI_CARD"])
-    ops.analyze_project(proj, sheets=False)
+    catalog.analyze_project(proj, sheets=False)
     cam = _clip(proj, "KAWE0010.MOV")["camera"]
     assert (cam["name"], cam["label"]) == ("Fujifilm X-H2S", "XH2S")
 
@@ -59,7 +59,7 @@ def test_import_loose_files_keeps_card_camera(media, tmp_path):
     proj = _proj(tmp_path)
     dcim = media / "FUJI_CARD" / "DCIM" / "100_FUJI"
     ops.ingest(proj, [dcim / "KAWE0010.MOV", dcim / "KAWE0066.MOV"])
-    ops.analyze_project(proj, sheets=False)
+    catalog.analyze_project(proj, sheets=False)
     names = sorted(Path(c["path"]).name for c in proj.clips.values())
     assert names == ["KAWE0010.MOV", "KAWE0066.MOV"]
     assert _clip(proj, "KAWE0010.MOV")["camera"]["model"] == "X-H2S"  # FFDB achado acima do arquivo
@@ -68,7 +68,7 @@ def test_import_loose_files_keeps_card_camera(media, tmp_path):
 def test_import_only_video_skips_photos(media, tmp_path):
     proj = _proj(tmp_path)
     ops.ingest(proj, [media / "FUJI_CARD"], kinds={"video"})
-    ops.analyze_project(proj, sheets=False)
+    catalog.analyze_project(proj, sheets=False)
     assert not any(c["kind"] == "photo" for c in proj.clips.values())
     assert any(c["kind"] == "video" for c in proj.clips.values())
 
@@ -78,7 +78,7 @@ def test_import_only_video_skips_photos(media, tmp_path):
 def test_card_sorting_specials_duplicates_and_copies(media, tmp_path):
     proj = _proj(tmp_path)
     ops.ingest(proj, [media / "FUJI_CARD", media / "ZANCA_ZIP"])
-    ops.analyze_project(proj, sheets=False)
+    catalog.analyze_project(proj, sheets=False)
 
     special = _clip(proj, "KAWE0066.MOV")
     assert special["rating"] == "especial"
@@ -101,7 +101,7 @@ def test_different_takes_from_same_camera_are_not_copies(dump, tmp_path):
     # o cartão FX30 falso tem takes com o mesmo conteúdo de teste e specs idênticas
     proj = _proj(tmp_path)
     ops.ingest(proj, [dump / "CARTAO_FX30"])
-    ops.analyze_project(proj, sheets=False)
+    catalog.analyze_project(proj, sheets=False)
     assert not any(c.get("copy_of") for c in proj.clips.values())
 
 
@@ -171,7 +171,7 @@ def test_two_cards_with_same_name_never_overwrite(media, tmp_path):
 def test_selection_layout_has_no_camera_folder_and_can_skip_photos(media, tmp_path):
     proj = _proj(tmp_path)
     ops.ingest(proj, [media / "FUJI_CARD"])
-    ops.analyze_project(proj, sheets=False)
+    catalog.analyze_project(proj, sheets=False)
     moves = ops.plan(proj, layout="selecao", kinds={"video"})
     assert {Path(m["dst"]).parts[0] for m in moves} <= {
         "01_SELECTS", "02_USAVEIS", "03_DESCARTE", "06_ESPECIAIS", "97_COPIAS", "98_DUPLICADOS"}
@@ -181,7 +181,7 @@ def test_selection_layout_has_no_camera_folder_and_can_skip_photos(media, tmp_pa
 def test_name_suggestion_then_rename_on_disk_and_undo(dump, tmp_path):
     proj = _proj(tmp_path)
     ops.ingest(proj, [dump / "CARTAO_FX30"])
-    ops.analyze_project(proj, sheets=False)
+    catalog.analyze_project(proj, sheets=False)
     clip = next(c for c in proj.clips.values() if c["path"].endswith("C0003.MP4"))
     ops.name_clip(proj, clip["id"], "Snatch de calça jeans", "melhor ação", by="ia")
     assert proj.clips[clip["id"]]["ai_name"] == "Snatch de calça jeans"
@@ -203,7 +203,7 @@ def test_name_suggestion_then_rename_on_disk_and_undo(dump, tmp_path):
 def test_in_place_reimport_does_not_extract_zips_again(dump):
     proj = Project.create(dump, "inplace", "projeto", None)
     ops.ingest(proj, [dump])
-    ops.analyze_project(proj, sheets=False)
+    catalog.analyze_project(proj, sheets=False)
     ops.apply_plan(proj, ops.plan(proj))
     again = ops.ingest(proj, [dump])
     assert again["actions"] == []

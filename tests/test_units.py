@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from raw_organize import analyze, cameras, media, ops
+from raw_organize import analyze, cameras, catalog, media, ops
 from raw_organize.project import MEMORY_FILE, Project, resolve
 
 
@@ -115,12 +115,27 @@ def test_take_groups_mark_last_attempt():
 
 
 def test_zip_slip_blocked(tmp_path):
-    z = tmp_path / "mal.zip"
-    with zipfile.ZipFile(z, "w") as zf:
-        zf.writestr("../../fora.txt", "x")
-    with pytest.raises(ValueError):
-        ops.safe_extract(z, tmp_path / "out")
-    assert not (tmp_path / "fora.txt").exists()
+    # zip malicioso não escreve fora do projeto; vira aviso e o resto da importação segue
+    src = tmp_path / "Downloads"
+    src.mkdir()
+    with zipfile.ZipFile(src / "mal.zip", "w") as zf:
+        zf.writestr("../../../../fora.txt", "x")
+    (src / "IMG_0001.MOV").write_bytes(b"video")
+    proj = Project.create(tmp_path / "P", "P", "projeto", None)
+    entry = ops.ingest(proj, [src])
+    assert not any(p.name == "fora.txt" for p in tmp_path.rglob("fora.txt"))
+    assert "1 compactados com erro" in entry["summary"]
+    assert any(p.name == "IMG_0001.MOV" for p in (proj.root / "00_ENTRADA").rglob("*"))
+
+
+def test_corrupt_zip_does_not_abort_the_import(tmp_path):
+    src = tmp_path / "Downloads"
+    src.mkdir()
+    (src / "baixado_pela_metade.zip").write_bytes(b"PK\x03\x04 nao e um zip de verdade")
+    (src / "IMG_0001.MOV").write_bytes(b"video")
+    proj = Project.create(tmp_path / "P", "P", "projeto", None)
+    entry = ops.ingest(proj, [src])
+    assert "1 compactados com erro" in entry["summary"]
 
 
 def test_project_memory_and_registry(tmp_path):
@@ -176,14 +191,14 @@ def test_multicam_with_unknown_camera_is_not_a_copy(tmp_path):
               "height": 3510, "fps": 29.97, "frame_hashes": h, "camera": {"make": None},
               "created_at": "2026-11-20T10:00:05"},
     })
-    assert ops.find_copies(proj) == 0
+    assert catalog.find_copies(proj) == 0
 
 
 def test_duplicate_keeps_camera_name_over_generic(tmp_path):
     proj = Project.create(tmp_path / "P", "P", "projeto", None)
     for name in ("DJI_0001.MP4", "voo.mp4", "DJI_0001 (1).MP4"):
         (proj.root / name).write_bytes(b"mesmo conteudo")
-    ops.discover(proj)
-    ops.find_duplicates(proj)
+    catalog.discover(proj)
+    catalog.find_duplicates(proj)
     kept = [c["path"] for c in proj.clips.values() if not c.get("duplicate_of")]
     assert kept == ["DJI_0001.MP4"]
