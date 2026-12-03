@@ -9,7 +9,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import __version__, archives, ops, probe, report
+from . import __version__, archives, davinci, ops, probe, report
 from .project import MEMORY_FILE, Project, load_registry, register, resolve, slugify
 
 RATINGS = ("select", "usavel", "descarte", "especial")
@@ -238,6 +238,23 @@ def cmd_relatorio(a):
     print(report.build(resolve(a.projeto)))
 
 
+def cmd_exportar(a):
+    proj = resolve(a.projeto)
+    res = davinci.export(proj, include_discard=a.com_descarte, install=a.instalar)
+    print(f"DaVinci Resolve: {res['clipes']} clipes ({res['selects']} selects)\n")
+    print(f"  script    {res['script']}")
+    print(f"  timeline  {res['fcpxml']}")
+    print(f"  metadados {res['csv']}\n")
+    if a.instalar:
+        if res.get("instalado"):
+            print(f"Instalado no Resolve: Workspace → Scripts → {Path(res['instalado']).stem}")
+        else:
+            print("Não achei a pasta de scripts do Resolve (ele está instalado?). Use o arquivo acima.")
+    print("Como usar: abra um projeto no Resolve e rode Workspace → Scripts → o script acima\n"
+          "(bins por categoria, nomes, comentários, cores e timeline dos selects).\n"
+          "Sem script: File → Import → Timeline → selects.fcpxml.")
+
+
 def cmd_doctor(a):
     ok = True
     for tool, need in (("ffmpeg", True), ("ffprobe", True), ("exiftool", False)):
@@ -347,6 +364,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("relatorio", parents=[common], help="regera _REVIEW/relatorio.html")
     s.set_defaults(fn=cmd_relatorio)
+
+    s = sub.add_parser("exportar", parents=[common], help="exporta para o DaVinci Resolve")
+    s.add_argument("--para", choices=("davinci",), default="davinci")
+    s.add_argument("--com-descarte", action="store_true", help="inclui a bin de descarte")
+    s.add_argument("--instalar", action="store_true",
+                   help="copia o script para o menu Workspace → Scripts do Resolve")
+    s.set_defaults(fn=cmd_exportar)
 
     s = sub.add_parser("doctor", help="checa FFmpeg/exiftool")
     s.set_defaults(fn=cmd_doctor)
