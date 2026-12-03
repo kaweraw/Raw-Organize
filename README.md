@@ -199,7 +199,8 @@ O cliente mandou um zip e uns vídeos soltos, e está tudo na pasta Downloads:
 ```
 
 Pelo Claude, basta dizer: *"organiza o que eu baixei hoje em Downloads, é do cliente Vitta, joga no
-SSD"*. No terminal:
+SSD"*. Prompts completos para copiar e colar (Mac e Windows) estão em
+[docs/PROMPTS.md](docs/PROMPTS.md). No terminal:
 
 ```bash
 raw-organize novo "Loja Vitta" --tipo cliente --cliente Vitta --pasta /Volumes/SSD/LOJA_VITTA --layout selecao
@@ -275,7 +276,7 @@ claude --plugin-dir .                    # testa o plugin local no Claude Code
 
 O CI roda os testes em Linux, Mac e Windows a cada push.
 
-Ideias e roadmap: [docs/IDEIAS.md](docs/IDEIAS.md) ·
+Prompts prontos: [docs/PROMPTS.md](docs/PROMPTS.md) · Ideias e roadmap: [docs/IDEIAS.md](docs/IDEIAS.md) ·
 Testes reais: [docs/testes/](docs/testes/)
 
 ## Licença
