@@ -59,7 +59,8 @@ def test_export_for_resolve(dump, tmp_path):
     src = assets[clips[0].get("ref")].find("media-rep").get("src")
     assert src.startswith("file://")
 
-    rows = list(csv.DictReader(open(res["csv"], encoding="utf-8-sig")))
+    with open(res["csv"], encoding="utf-8-sig") as f:
+        rows = list(csv.DictReader(f))
     row = next(r for r in rows if r["File Name"] == "C0003.MP4")
     assert row["Clip Name"] == "Snatch de calça jeans" and row["Good Take"] == "1"
 

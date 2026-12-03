@@ -24,9 +24,10 @@ Ordenadas por impacto para quem edita. Cada uma diz onde encaixa na arquitetura 
 
 ## V2: integrar com o editor
 
-- **Exportar para o Premiere/Resolve/Final Cut**: FCPXML / XML do Premiere com bins (Selects, Usáveis),
-  marcadores nos melhores trechos e notas da IA como comentários. É o próximo passo natural depois
-  das pastas.
+- ✅ **DaVinci Resolve** (0.3.0): script com bins, nomes, cores e timeline dos selects, FCPXML e CSV.
+- **Premiere e Final Cut**: XML do Premiere e marcadores nos melhores trechos (o FCPXML já abre no
+  Final Cut, mas sem as bins).
+- **Painel web local** (`raw-organize painel`): projetos, takes, nomes e organizar pelo navegador.
 - **Gerar proxies** (ProRes Proxy / H.264 leve) em `_PROXIES/` com a mesma estrutura.
 - **Sincronizar multicâmera pelo áudio** (FX30 + A7 IV + gravador Zoom), por correlação de forma de onda.
 - **Timecode**: ler e usar o TC da Sony para alinhar câmeras.
