@@ -65,6 +65,7 @@ Filosofia: a nota **tira o que é ruim**; os melhores saem da revisão visual + 
 | Sinal | Efeito |
 |---|---|
 | duração < 1,5 s (disparo acidental) / < 4 s / ≥ 8 s | −50 / −15 / +5 |
+| vídeo sem duração legível (corrompido ou incompleto) | −50 |
 | tela preta ≥ 90% / ≥ 30% dos quadros | −60 / −20 |
 | quase sem contraste (p90−p10 < 35, ou clara e chapada: luma > 170 e contraste < 50) | −45 |
 | pouco contraste (< 45, não vale para log) / contraste ok (≥ 60, log ≥ 35) | −10 / +5 |

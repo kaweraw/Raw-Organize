@@ -6,6 +6,7 @@ Se uma falhar (ex.: tar sem suporte a RAR5), tenta a próxima.
 """
 from __future__ import annotations
 
+import functools
 import os
 import re
 import shutil
@@ -46,6 +47,7 @@ def _windows_7z() -> str | None:
     return None
 
 
+@functools.cache  # cada compactado consulta duas vezes; `tar --version` não muda
 def tools() -> list[tuple[str, str]]:
     """Ferramentas disponíveis, em ordem de preferência: [(tipo, executável)]."""
     found: list[tuple[str, str]] = []
@@ -94,7 +96,7 @@ def list_names(archive: Path) -> list[str] | None:
         lines = res.stdout.splitlines()
         if kind == "7z":
             lines = [l[7:] for l in lines if l.startswith("Path = ")]
-        names = [l.strip().replace("\\", "/").lstrip("./") for l in lines]
+        names = [l.strip().replace("\\", "/").removeprefix("./") for l in lines]
         names = [n for n in names if n and not n.endswith("/")]
         if names:
             return names

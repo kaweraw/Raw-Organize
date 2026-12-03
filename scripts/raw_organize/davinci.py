@@ -12,11 +12,12 @@ from __future__ import annotations
 import csv
 import json
 import os
+import re
 import shutil
 import sys
 from fractions import Fraction
 from pathlib import Path
-from xml.sax.saxutils import quoteattr
+from xml.sax.saxutils import escape, quoteattr
 
 from .project import REVIEW_DIR, Project
 
@@ -57,7 +58,8 @@ def _items(proj: Project, include_discard: bool) -> list[dict]:
             "name": c.get("display_name") or path.stem, "category": cat,
             "comment": comment, "keywords": [x for x in (LABELS[cat], cam) if x],
             "good_take": cat == "select", "duration": c.get("duration") or 0,
-            "fps": c.get("fps") or 24, "has_audio": bool(c.get("has_audio")) or cat == "audio", "width": c.get("width") or 1920, "height": c.get("height") or 1080,
+            "fps": c.get("fps") or 24, "has_audio": bool(c.get("has_audio")) or cat == "audio",
+            "width": c.get("width") or 1920, "height": c.get("height") or 1080,
         })
     return out
 
@@ -108,7 +110,8 @@ def main():
         pool.SetCurrentFolder(folder)
         existing = list(folder.GetClipList() or []) if hasattr(folder, "GetClipList") else []
         have = {c.GetClipProperty("File Path") for c in existing}
-        imported = pool.ImportMedia([i["path"] for i in items if i["path"] not in have]) or []
+        new = [i["path"] for i in items if i["path"] not in have]
+        imported = (pool.ImportMedia(new) or []) if new else []
         clips = existing + list(imported)
         by_file = {c.GetClipProperty("File Path"): c for c in clips}
         for info in items:
@@ -185,7 +188,7 @@ def _fcpxml(project: str, items: list[dict]) -> str:
             f'duration="{_t(seq_frames, seq_frame)}" start="0s">\n'
             + "".join(f'            <keyword start="0s" duration="{_t(seq_frames, seq_frame)}" '
                       f'value={quoteattr(k)}/>\n' for k in i["keywords"])
-            + (f'            <note>{_esc(i["comment"])}</note>\n' if i["comment"] else "")
+            + (f'            <note>{escape(i["comment"])}</note>\n' if i["comment"] else "")
             + '          </asset-clip>')
         offset += seq_frames
     fmt = "\n".join(f'    <format id="{fid}" frameDuration="{_t(1, fr)}" width="{w}" height="{h}"/>'
@@ -211,10 +214,6 @@ def _fcpxml(project: str, items: list[dict]) -> str:
   </library>
 </fcpxml>
 """
-
-
-def _esc(text: str) -> str:
-    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
 # ------------------------------------------------------------------ exportar
@@ -245,7 +244,8 @@ def export(proj: Project, include_discard: bool = False, install: bool = False) 
             result["instalado"] = None
         else:
             dest.mkdir(parents=True, exist_ok=True)
-            target = dest / f"raw-organize {name}.py"
+            safe = re.sub(r'[\\/:*?"<>|]+', "-", name).strip(" .-") or "projeto"  # Windows recusa esses
+            target = dest / f"raw-organize {safe}.py"
             shutil.copy2(paths["script"], target)
             result["instalado"] = str(target)
     return result

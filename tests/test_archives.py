@@ -154,6 +154,21 @@ def test_broken_archive_is_skipped_and_the_rest_is_imported(tmp_path, monkeypatc
     assert [Path(f).name for f in _files(proj.root / "00_ENTRADA")] == ["IMG_0001.MOV"]
 
 
+def test_archive_that_hangs_while_listing_does_not_abort_the_import(tmp_path, monkeypatch):
+    import subprocess
+    src = tmp_path / "Downloads"
+    src.mkdir()
+    (src / "travado.7z").write_bytes(b"x")
+    (src / "IMG_0001.MOV").write_bytes(b"video")
+
+    def hang(archive):
+        raise subprocess.TimeoutExpired("7z", 600)
+
+    monkeypatch.setattr(archives, "list_names", hang)
+    entry = ops.ingest(_proj(tmp_path), [src])
+    assert "1 compactados com erro" in entry["summary"]
+
+
 @pytest.mark.skipif(not any(k == "unar" for k, _ in archives.tools()), reason="sem unar")
 def test_unar_opens_multi_volume_rar(tmp_path, monkeypatch):
     # no Mac, RAR em partes depende do unar (brew install unar)
