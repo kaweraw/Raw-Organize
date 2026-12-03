@@ -37,7 +37,9 @@ Referência completa dos subcomandos: [reference.md](reference.md).
    - Cartão ou outra pasta → crie o projeto onde o usuário quiser e importe de lá.
    - Pergunte também o briefing (o que é o vídeo, formato, prazo) e passe em `--briefing`.
 3. **Importar.** `RO importar <fontes...> -p <projeto> [--verificar] [--mover] [--so-video]`.
-   - Aceita pastas, cartões, `.zip` **e arquivos soltos** (os sidecars vizinhos vão junto).
+   - Aceita pastas, cartões, `.zip`, `.rar`, `.7z` **e arquivos soltos** (os sidecars vizinhos vão junto).
+     RAR/7z usa o `tar` do sistema (já vem no Mac e no Windows 10/11); se falhar, 7-Zip, unrar ou unar (RAR em partes no Mac: `brew install unar`). Erro de
+     ferramenta → mostre a dica de instalação que o comando imprime.
    - Se o cartão tem fotos e o usuário só quer vídeo, use `--so-video`. Pergunte se não souber.
    - Interrompeu (Ctrl+C, cabo, energia)? Nada se perde: o próximo comando avisa e registra o que
      veio. Rodar o mesmo `importar` de novo **continua de onde parou**; `voltar <op>` limpa.
@@ -68,7 +70,8 @@ Referência completa dos subcomandos: [reference.md](reference.md).
    Depois: `RO organizar -p <projeto> --layout <x>` → mostre o plano → confirmação → `--aplicar`.
    Duplicados (98), cópias (97) e especiais (06) sempre vão para as pastas deles.
 8. **Fechar.** Diga onde ficou cada coisa, o id da operação para desfazer e anote na memória
-   (`RO lembrar`) as preferências que apareceram na conversa.
+   (`RO lembrar`) as preferências que apareceram na conversa. Ofereça exportar para o DaVinci
+   Resolve (`/raw-organize:exportar`): bins por categoria, nomes, comentários e timeline dos selects.
 
 ## Revisão com subagentes
 

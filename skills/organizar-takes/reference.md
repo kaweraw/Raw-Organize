@@ -9,7 +9,7 @@ procura o projeto na pasta atual (ou nas pastas acima). Nomes registrados aceita
 | `novo NOME --tipo cliente\|projeto [--cliente X] [--pasta P] [--layout L] [--briefing T]` | Cria o projeto, a `MEMORIA.md`, um `CLAUDE.md` que importa a memória e registra em `~/.raw-organize/projects.json` |
 | `projetos [--json]` | Lista projetos registrados (avisa se a pasta sumiu, ex.: SSD desconectado) |
 | `abrir NOME` | Mostra a pasta e a memória do projeto |
-| `importar FONTES... [--mover] [--verificar] [--so-video] [--tipos video,audio,photo]` | Copia (ou move) pastas, cartões, `.zip` ou arquivos soltos para `00_ENTRADA/`. Nunca sobrescreve; rodar de novo continua uma importação interrompida |
+| `importar FONTES... [--mover] [--verificar] [--so-video] [--tipos video,audio,photo]` | Copia (ou move) pastas, cartões, `.zip`, `.rar`, `.7z` (inclusive RAR em partes) ou arquivos soltos para `00_ENTRADA/`. Nunca sobrescreve; rodar de novo continua uma importação interrompida |
 | `analisar [--forcar] [--jobs N] [--sem-folhas]` | Detecta câmera, mede qualidade, acha duplicados/cópias/especiais, gera folhas de contato e `_REVIEW/relatorio.html` |
 | `organizar [--layout L] [--so-video] [--aplicar]` | Mostra o plano de pastas; com `--aplicar`, move tudo (sidecars juntos) |
 | `nomear CLIPE "NOME" [--comentario T] [--por voce\|ia] [--no-disco]` | Nome pelo conteúdo. IA só sugere; o seu fica no relatório sem mexer no disco, a não ser com `--no-disco` |
@@ -21,7 +21,8 @@ procura o projeto na pasta atual (ou nas pastas acima). Nomes registrados aceita
 | `voltar [OP_ID]` | Desfaz a última operação, ou OP_ID e todas as posteriores |
 | `status [--json]` | Atualiza e imprime a memória (ou o estado completo em JSON) |
 | `relatorio` | Regera o relatório HTML |
-| `doctor` | Confere FFmpeg, ffprobe, blurdetect e exiftool |
+| `exportar [--para davinci] [--com-descarte] [--instalar]` | Gera em `_REVIEW/davinci/` o script do Resolve (bins por categoria, nomes, comentários, cores, Good Take, timeline dos selects), `selects.fcpxml` e `metadados.csv`. `--instalar` põe o script no menu Workspace → Scripts |
+| `doctor` | Confere FFmpeg, ffprobe, blurdetect, exiftool e a ferramenta de `.rar/.7z` |
 
 FFmpeg fora do PATH: `RAW_ORGANIZE_FFMPEG_DIR=/pasta/do/ffmpeg`. Windows sem Git Bash: `bin\raw-organize.cmd`.
 
