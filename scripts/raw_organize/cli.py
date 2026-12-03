@@ -9,7 +9,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import __version__, ops, probe, report
+from . import __version__, archives, ops, probe, report
 from .project import MEMORY_FILE, Project, load_registry, register, resolve, slugify
 
 RATINGS = ("select", "usavel", "descarte", "especial")
@@ -250,6 +250,8 @@ def cmd_doctor(a):
         has = "blurdetect" in filters
         print(f"blurdetect {'ok' if has else 'FALTANDO (precisa FFmpeg 5.1+)'}")
         ok &= has
+    found = archives.tools()
+    print(f"rar/7z    {found[0][1] if found else 'opcional, não instalado — ' + archives.INSTALL_HINT}")
     print(f"python    {sys.version.split()[0]}")
     print("\nTudo certo." if ok else "\nInstale o que falta: macOS → brew install ffmpeg exiftool")
     sys.exit(0 if ok else 1)

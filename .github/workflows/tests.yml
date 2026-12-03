@@ -16,10 +16,12 @@ jobs:
           python-version: "3.12"
       - name: FFmpeg (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg libarchive-tools
+          sudo apt-get install -y unrar || echo "unrar indisponível: o teste de RAR em partes pula"
       - name: FFmpeg (Mac)
         if: runner.os == 'macOS'
-        run: brew install ffmpeg
+        run: brew install ffmpeg sevenzip
       - name: FFmpeg (Windows)
         if: runner.os == 'Windows'
         run: choco install ffmpeg -y --no-progress

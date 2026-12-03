@@ -14,7 +14,7 @@ PHOTO_EXT = {
     ".arw", ".raf", ".cr2", ".cr3", ".nef", ".dng", ".rw2", ".orf",
 }
 SIDECAR_EXT = {".xml", ".thm", ".lrv", ".srt", ".xmp", ".lrf", ".bim", ".cpi"}
-ARCHIVE_EXT = {".zip"}
+ARCHIVE_EXT = {".zip", ".rar", ".7z"}
 JUNK_NAMES = {".ds_store", "thumbs.db", "desktop.ini", ".spotlight-v100", ".trashes", ".fseventsd"}
 
 # Pastas que o próprio plugin gerencia e que nunca devem ser varridas como mídia nova.

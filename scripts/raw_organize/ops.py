@@ -20,10 +20,11 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import analyze, cameras, media, probe
+from . import analyze, archives, cameras, media, probe
 from .project import BUCKETS, INBOX, REVIEW_DIR, Project, new_op_id, now_iso
 
 PENDING = "pendente.jsonl"
+TMP_DIR = "tmp"  # dentro de .raw-organize: extração de .rar/.7z antes de entrar no projeto
 
 
 # ------------------------------------------------------------------ utilidades
@@ -289,6 +290,7 @@ def ingest(proj: Project, sources: list[Path], mode: str = "copy", verify: bool 
     counts = {"copiados": 0, "movidos": 0, "extraidos": 0, "ja_estavam": 0}
     inbox = proj.root / INBOX
     tracked = {c["path"] for c in proj.clips.values()}
+    shutil.rmtree(proj.state / TMP_DIR, ignore_errors=True)  # sobra de extração interrompida
     with Recorder(proj, "importar") as rec:
         for root, only in _expand_sources(sources):
             inside = root == proj.root or proj.root in root.parents
@@ -305,10 +307,12 @@ def ingest(proj: Project, sources: list[Path], mode: str = "copy", verify: bool 
             for f in files:
                 kind = media.classify(f)
                 if kind == "archive":
+                    if archives.is_later_volume(f):
+                        continue  # .part2.rar em diante: lido junto com a parte 1
                     if inside and proj.rel(f) in tracked:
                         continue  # zip já registrado (ex.: em 99_OUTROS/ZIPS): já foi extraído
-                    rel_dir = f.relative_to(root).with_suffix("")
-                    dest = (f.parent / f.stem) if inside else base / rel_dir
+                    name = archives.stem(f)
+                    dest = (f.parent / name) if inside else base / f.relative_to(root).parent / name
                     _extract(proj, rec, f, dest, kinds, counts)
                     continue
                 if inside or not wanted(f):
@@ -336,7 +340,11 @@ def ingest(proj: Project, sources: list[Path], mode: str = "copy", verify: bool 
         return rec.finish(summary)
 
 
-def _extract(proj: Project, rec: Recorder, zip_path: Path, dest: Path, kinds, counts) -> None:
+def _extract(proj: Project, rec: Recorder, archive: Path, dest: Path, kinds, counts) -> None:
+    if archive.suffix.lower() in archives.EXTERNAL_EXT:
+        _extract_external(proj, rec, archive, dest, kinds, counts)
+        return
+    zip_path = archive
     with zipfile.ZipFile(zip_path) as zf:
         members = list(_zip_members(zf, dest))
         wanted = _wanted_filter([t for _, t in members], kinds)
@@ -352,6 +360,31 @@ def _extract(proj: Project, rec: Recorder, zip_path: Path, dest: Path, kinds, co
             _write_member(zf, info, target)
             rec.done()
             counts["extraidos"] += 1
+
+
+def _extract_external(proj: Project, rec: Recorder, archive: Path, dest: Path, kinds, counts) -> None:
+    """.rar/.7z: extrai numa pasta temporária do projeto e traz arquivo por arquivo (com registro)."""
+    tmp = proj.state / TMP_DIR / new_op_id()
+    try:
+        archives.extract_all(archive, tmp)
+        files = media.walk(tmp)
+        wanted = _wanted_filter(files, kinds)
+        for f in files:
+            if not wanted(f):
+                continue
+            target = dest / f.relative_to(tmp)
+            if target.exists():
+                if target.stat().st_size == f.stat().st_size:
+                    counts["ja_estavam"] += 1
+                    continue
+                target = _unique(target, set())
+            target.parent.mkdir(parents=True, exist_ok=True)
+            rec.begin({"type": "extract", "src": str(archive), "dst": proj.rel(target)})
+            shutil.move(str(f), target)
+            rec.done()
+            counts["extraidos"] += 1
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 # ------------------------------------------------------------------ analisar
