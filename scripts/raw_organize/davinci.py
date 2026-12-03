@@ -83,23 +83,37 @@ def get_resolve():
         return dvr.scriptapp("Resolve")
 
 
+def folder_named(pool, parent, name):
+    """Reaproveita a bin se o script rodar de novo (não duplica)."""
+    try:
+        for sub in parent.GetSubFolderList() or []:
+            if sub.GetName() == name:
+                return sub
+    except AttributeError:
+        pass
+    return pool.AddSubFolder(parent, name)
+
+
 def main():
     r = get_resolve()
     project = r.GetProjectManager().GetCurrentProject()
     pool = project.GetMediaPool()
-    root = pool.AddSubFolder(pool.GetRootFolder(), DATA["project"]) or pool.GetRootFolder()
+    root = folder_named(pool, pool.GetRootFolder(), DATA["project"]) or pool.GetRootFolder()
     selects = []
     for category, bin_name, color in DATA["bins"]:
         items = [i for i in DATA["items"] if i["category"] == category]
         if not items:
             continue
-        folder = pool.AddSubFolder(root, bin_name)
+        folder = folder_named(pool, root, bin_name)
         pool.SetCurrentFolder(folder)
-        imported = pool.ImportMedia([i["path"] for i in items]) or []
-        by_file = {c.GetClipProperty("File Path"): c for c in imported}
+        existing = list(folder.GetClipList() or []) if hasattr(folder, "GetClipList") else []
+        have = {c.GetClipProperty("File Path") for c in existing}
+        imported = pool.ImportMedia([i["path"] for i in items if i["path"] not in have]) or []
+        clips = existing + list(imported)
+        by_file = {c.GetClipProperty("File Path"): c for c in clips}
         for info in items:
             clip = by_file.get(info["path"]) or next(
-                (c for c in imported if c.GetName() == info["file"]), None)
+                (c for c in clips if c.GetName() == info["file"]), None)
             if clip is None:
                 print("não importou:", info["path"])
                 continue

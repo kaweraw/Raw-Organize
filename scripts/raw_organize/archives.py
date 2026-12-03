@@ -75,8 +75,29 @@ def _command(kind: str, exe: str, archive: Path, out: Path) -> list[str]:
     if kind == "7z":
         return [exe, "x", "-y", f"-o{out}", str(archive)]
     if kind == "unrar":
-        return [exe, "x", "-o-", "-y", str(archive), str(out) + os.sep]
+        return [exe, "x", "-o-", "-y", "-p-", str(archive), str(out) + os.sep]
     return [exe, "-q", "-f", "-o", str(out), str(archive)]  # unar
+
+
+def list_names(archive: Path) -> list[str] | None:
+    """Arquivos dentro do compactado (sem extrair), ou None se nenhuma ferramenta souber listar."""
+    for kind, exe in tools():
+        cmd = {"bsdtar": [exe, "-tf", str(archive)], "7z": [exe, "l", "-ba", "-slt", str(archive)],
+               "unrar": [exe, "lb", "-p-", str(archive)]}.get(kind)
+        if not cmd:
+            continue
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=600, stdin=subprocess.DEVNULL,
+                             encoding="utf-8", errors="replace")
+        if res.returncode != 0:
+            continue
+        lines = res.stdout.splitlines()
+        if kind == "7z":
+            lines = [l[7:] for l in lines if l.startswith("Path = ")]
+        names = [l.strip().replace("\\", "/").lstrip("./") for l in lines]
+        names = [n for n in names if n and not n.endswith("/")]
+        if names:
+            return names
+    return None
 
 
 def extract_all(archive: Path, out: Path) -> str:
@@ -90,6 +111,7 @@ def extract_all(archive: Path, out: Path) -> str:
             shutil.rmtree(out)
         out.mkdir(parents=True)
         res = subprocess.run(_command(kind, exe, archive, out), capture_output=True, text=True,
+                             stdin=subprocess.DEVNULL,  # rar com senha falha em vez de travar
                              timeout=6 * 3600, encoding="utf-8", errors="replace")
         if res.returncode == 0 and any(out.rglob("*")):
             _check_inside(out)

@@ -136,3 +136,19 @@ def test_system_tar_opens_rar_and_7z(name, tmp_path, monkeypatch):
     monkeypatch.setattr(archives, "tools", lambda: only_tar)
     assert archives.extract_all(DATA / name, tmp_path / "out") == "bsdtar"
     assert (tmp_path / "out" / "CARTAO" / "DCIM" / "C0001.MP4").is_file()
+
+
+def test_broken_archive_is_skipped_and_the_rest_is_imported(tmp_path, monkeypatch):
+    src = tmp_path / "Downloads"
+    src.mkdir()
+    (src / "com_senha.rar").write_bytes(b"x")
+    (src / "IMG_0001.MOV").write_bytes(b"video")
+
+    def fail(archive, out):
+        raise RuntimeError("senha?")
+
+    monkeypatch.setattr(archives, "extract_all", fail)
+    proj = _proj(tmp_path)
+    entry = ops.ingest(proj, [src])
+    assert "1 compactados com erro" in entry["summary"] and not entry.get("partial")
+    assert [Path(f).name for f in _files(proj.root / "00_ENTRADA")] == ["IMG_0001.MOV"]

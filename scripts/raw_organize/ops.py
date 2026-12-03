@@ -15,6 +15,7 @@ import re
 import shutil
 import signal
 import statistics
+import subprocess
 import sys
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -364,9 +365,19 @@ def _extract(proj: Project, rec: Recorder, archive: Path, dest: Path, kinds, cou
 
 def _extract_external(proj: Project, rec: Recorder, archive: Path, dest: Path, kinds, counts) -> None:
     """.rar/.7z: extrai numa pasta temporária do projeto e traz arquivo por arquivo (com registro)."""
+    names = [n for n in (archives.list_names(archive) or [])
+             if media.classify(Path(n)) != "junk" and "__MACOSX/" not in n]
+    if names and all((dest / n).exists() for n in names):
+        counts["ja_estavam"] += len(names)  # reimportação: não extrai tudo de novo para nada
+        return
     tmp = proj.state / TMP_DIR / new_op_id()
     try:
-        archives.extract_all(archive, tmp)
+        try:
+            archives.extract_all(archive, tmp)
+        except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as e:
+            counts["compactados_com_erro"] = counts.get("compactados_com_erro", 0) + 1
+            print(f"aviso: {archive.name} ficou de fora: {e}", file=sys.stderr)
+            return
         files = media.walk(tmp)
         wanted = _wanted_filter(files, kinds)
         for f in files:
