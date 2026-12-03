@@ -1,0 +1,14 @@
+{
+  "name": "raw-organize",
+  "owner": {
+    "name": "kaweraw"
+  },
+  "plugins": [
+    {
+      "name": "raw-organize",
+      "source": "./",
+      "description": "Organiza takes brutos de vídeo para edição, com memória por projeto e desfazer.",
+      "version": "0.2.0"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+
+# Notas pessoais (ficam só na sua máquina)
+docs/PLANO-V1.md
