@@ -8,7 +8,7 @@
       "name": "raw-organize",
       "source": "./",
       "description": "Organiza takes brutos de vídeo para edição, com memória por projeto e desfazer.",
-      "version": "0.3.0"
+      "version": "0.3.1"
     }
   ]
 }

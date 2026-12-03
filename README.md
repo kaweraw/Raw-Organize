@@ -8,12 +8,12 @@
 Plugin para o Claude Code que importa, analisa e organiza takes brutos de vídeo.
 
 [![testes](https://github.com/kaweraw/Raw-Organize/actions/workflows/tests.yml/badge.svg)](https://github.com/kaweraw/Raw-Organize/actions/workflows/tests.yml)
-![versão](https://img.shields.io/badge/versão-0.3.0-6E56CF)
+[![versão](https://img.shields.io/badge/versão-0.3.1-6E56CF)](https://github.com/kaweraw/Raw-Organize/releases)
 ![Mac e Windows](https://img.shields.io/badge/Mac%20·%20Windows%20·%20Linux-111111)
 ![DaVinci Resolve](https://img.shields.io/badge/exporta-DaVinci%20Resolve-E84A27)
 ![licença](https://img.shields.io/badge/licença-MIT-2EA043)
 
-[Instalar](#instalar) · [Como usar](#como-usar) · [Pastas](#como-fica-a-pasta) · [DaVinci](#davinci-resolve) · [Prompts prontos](docs/PROMPTS.md) · [Terminal](#sem-o-claude-terminal)
+[Instalar](#instalar) · [Como usar](#como-usar) · [Pastas](#como-fica-a-pasta) · [DaVinci](#davinci-resolve) · [Prompts prontos](docs/PROMPTS.md) · [Terminal](#sem-o-claude-terminal) · [Novidades](CHANGELOG.md)
 
 </div>
 
