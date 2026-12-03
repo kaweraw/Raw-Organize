@@ -4,6 +4,7 @@ Roda no GitHub Actions (release.yml) a cada push na main. Cada seção `## vX.Y.
 CHANGELOG vira um release com a tag vX.Y.Z. A seção do topo é a versão atual (tem que bater com
 .claude-plugin/plugin.json) e aponta para o commit que acabou de entrar; versões antigas dizem o
 commit numa linha `<!-- commit: abc1234 -->`. Releases que já existem não são tocados.
+Se uma versão antiga não puder ser criada, sai só um aviso; erro (vermelho) é só na versão atual.
 """
 from __future__ import annotations
 
@@ -53,7 +54,6 @@ def main() -> None:
     repo = os.environ["GITHUB_REPOSITORY"]
     existing = set(_run("gh", "api", f"repos/{repo}/releases?per_page=100",
                         "--jq", ".[].tag_name").split())
-    failed = []
     for s in reversed(secs):  # da mais antiga para a mais nova: a última criada fica como "latest"
         if s["tag"] in existing:
             continue
@@ -71,12 +71,14 @@ def main() -> None:
                  "-f", f"target_commitish={sha}", "-f", f"name={title}", "-F", f"body=@{f.name}",
                  "-f", f"make_latest={'true' if is_current else 'false'}")
         except RuntimeError as e:
+            if not is_current:  # versão antiga: avisa, mas não deixa todo release seguinte vermelho
+                print(f"::warning::não consegui criar {s['tag']} (versão antiga): {e}. Se o commit mexe "
+                      f"em workflow, crie a tag à mão (git tag {s['tag']} {s['commit']} && git push "
+                      f"origin {s['tag']}) e rode o workflow release de novo.")
+                continue
             print(f"::error::não consegui criar {s['tag']}: {e}")
-            failed.append(s["tag"])
-            continue
+            sys.exit(f"Release com erro: {s['tag']}")
         print(f"release criado: {title} ({sha[:7]})")
-    if failed:
-        sys.exit(f"Releases com erro: {', '.join(failed)}")
 
 
 if __name__ == "__main__":

@@ -4,6 +4,8 @@ import json
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from raw_organize import __version__
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,3 +42,42 @@ def test_section_parsing():
     new, old = release.sections(text)
     assert (new["tag"], new["title"], new["commit"], new["notes"]) == ("v1.1.0", "Nova", None, "texto novo")
     assert (old["tag"], old["title"], old["commit"], old["notes"]) == ("v1.0.0", "", "abc1234", "velho")
+
+
+def _fake_github(monkeypatch, refuse: set[str]):
+    """Finge o GitHub: nenhum release existe e criar as tags de `refuse` dá 403."""
+    created = []
+
+    def run(*cmd):
+        if cmd[:2] == ("git", "rev-parse"):
+            return "a" * 40 + "\n"
+        if "--jq" in cmd:
+            return ""
+        tag = next(c.split("=", 1)[1] for c in cmd if c.startswith("tag_name="))
+        if tag in refuse:
+            raise RuntimeError("gh: Resource not accessible by integration (HTTP 403)")
+        created.append(tag)
+        return "{}"
+
+    monkeypatch.setattr(release, "_run", run)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "dono/repo")
+    monkeypatch.setenv("GITHUB_SHA", "b" * 40)
+    return created
+
+
+def test_old_version_that_cannot_be_released_is_only_a_warning(monkeypatch, capsys):
+    # v0.2.0 precisa de tag criada à mão; não pode deixar todo release seguinte vermelho
+    old = release.sections((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))[-1]["tag"]
+    created = _fake_github(monkeypatch, refuse={old})
+    release.main()
+    out = capsys.readouterr().out
+    assert "::warning::" in out and old in out and "::error::" not in out
+    assert created[-1] == f"v{release.current_version()}"
+
+
+def test_current_version_that_fails_turns_the_workflow_red(monkeypatch, capsys):
+    current = f"v{release.current_version()}"
+    _fake_github(monkeypatch, refuse={current})
+    with pytest.raises(SystemExit, match=current):
+        release.main()
+    assert "::error::" in capsys.readouterr().out
