@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from conftest import needs_ffmpeg
-from raw_organize import ops, report
+from raw_organize import catalog, ops, report
 from raw_organize.project import Project
 
 pytestmark = needs_ffmpeg
@@ -25,7 +25,7 @@ def test_full_flow_and_undo(dump, tmp_path):
     ingested = _files(proj.root)
     assert not any(".DS_Store" in f or "__MACOSX" in f for f in ingested)
 
-    ops.analyze_project(proj, jobs=2)
+    catalog.analyze_project(proj, jobs=2)
     assert _by_name(proj, "C0005", "FX30")["rating"] == "descarte"     # 1s acidental
     assert _by_name(proj, "C0002", "A7IV")["rating"] == "descarte"     # tela preta
     assert _by_name(proj, "C0003", "FX30")["last_attempt"] is True     # última tentativa
@@ -67,7 +67,7 @@ def test_in_place_project_extracts_zip(dump, tmp_path):
     proj = Project.create(dump, "Editor de Videos", "projeto", None)
     ops.ingest(proj, [dump])
     assert (dump / "A7IV_cartao/PRIVATE/M4ROOT/CLIP/C0001.MP4").exists()
-    ops.analyze_project(proj, jobs=2, sheets=False)
+    catalog.analyze_project(proj, jobs=2, sheets=False)
     ops.apply_plan(proj, ops.plan(proj))
     assert (dump / "99_OUTROS/ZIPS/A7IV_cartao.zip").exists()
     assert (dump / "02_USAVEIS/A7IV/C0001.MP4").exists()  # bom, mas sem mérito extra

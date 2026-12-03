@@ -7,7 +7,10 @@ Plugin do Claude Code + CLI Python para organizar takes brutos de vídeo. Leia o
 - O motor (`scripts/raw_organize/`) usa **só a stdlib do Python** + FFmpeg/ffprobe (exiftool opcional).
   Não adicione dependências pip sem discutir antes.
 - **Nenhuma operação pode apagar mídia.** Tudo que move arquivo passa por `ops.py`, grava no journal
-  (`_finish_op`) e tira snapshot antes. Toda operação nova precisa de caminho de volta em `ops.undo`.
+  (`finish_op`) e tira snapshot antes. Toda operação nova precisa de caminho de volta em `ops.undo`.
+  A análise (registrar, medir, dar nota) fica em `catalog.py` e não move nada.
+- Categorias (pasta, rótulo, bin e cor no Resolve) ficam só em `project.CATEGORIES`. Para ler a
+  categoria final de um clipe use `rating_of`; para a câmera, `camera_label`.
 - Textos para o usuário em **português do Brasil**. Identificadores de código em inglês.
 - Heurísticas de nota ficam em `analyze.SCORING`. Mudou um peso? Atualize o teste em `tests/test_units.py`
   e a seção "Como a nota funciona" do README e do `skills/organizar-takes/reference.md`.

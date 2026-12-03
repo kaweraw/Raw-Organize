@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from .probe import ffmpeg, run
+from .project import camera_label
 
 SAMPLES = 24          # quadros-chave amostrados por clipe para métricas
 SHEET_TILES = (4, 3)  # grade da folha de contato
@@ -36,6 +37,32 @@ SCORING = {
     "audio_clip_db": -0.5,
     "silence_db": -45,
     "take_gap_s": 90,        # takes com menos que isso de intervalo = mesma tentativa
+    "black_full_ratio": 0.9, # fração de quadros pretos = tela preta
+    "black_some_ratio": 0.3,
+    "clipped_ratio": 0.3,    # fração de quadros com altas luzes estouradas
+    "blur_very_ratio": 1.6,  # blur / mediana da câmera: bem mais desfocado
+    "blur_some_ratio": 1.25,
+    "sharp_ratio": 0.8,      # abaixo disso: mais nítido que a média
+    # pontos somados à base (negativo derruba, positivo sobe)
+    "unreadable_pts": -50,
+    "too_short_pts": -50,
+    "short_pts": -15,
+    "good_duration_pts": 5,
+    "black_full_pts": -60,
+    "black_some_pts": -20,
+    "flat_pts": -45,
+    "low_contrast_pts": -10,
+    "good_contrast_pts": 5,
+    "dark_pts": -15,
+    "bright_pts": -15,
+    "clipped_pts": -10,
+    "no_detail_pts": -20,
+    "blur_very_pts": -25,
+    "blur_some_pts": -10,
+    "sharp_pts": 8,
+    "audio_clip_pts": -5,
+    "last_attempt_pts": 8,
+    "slow_pts": 5,
     "select": 75,
     "discard": 45,
 }
@@ -148,13 +175,18 @@ def is_special(clip: dict) -> bool:
     return photo_ratio and dur <= 3.05 and abs(dur - round(dur)) < 0.05
 
 
+def _is_log(clip: dict) -> bool:
+    """Perfil log (S-Log3, F-Log...) é chapado por natureza; HLG não conta como log."""
+    profile = (clip.get("camera") or {}).get("log_profile")
+    return bool(profile) and profile != "HLG"
+
+
 def _image_state(clip: dict, c: dict) -> tuple[bool, bool, bool]:
     """(lit, flat, washed): a mesma regra para a nota e para a mediana de nitidez."""
     m = clip.get("metrics") or {}
-    cam = clip.get("camera") or {}
-    lit = (m.get("black_ratio") or 0) < 0.9
+    lit = (m.get("black_ratio") or 0) < c["black_full_ratio"]
     con = contrast(m)
-    is_log = bool(cam.get("log_profile")) and cam.get("log_profile") != "HLG"
+    is_log = _is_log(clip)
     washed = con is not None and (m.get("luma_mean") or 0) > c["washed_luma"] and con < c["washed_contrast"]
     flat = con is not None and lit and (
         con < (c["log_flat_contrast"] if is_log else c["flat_contrast"]) or washed)
@@ -185,65 +217,65 @@ def score_clip(clip: dict, blur_median: float | None, cfg: dict | None = None) -
         reasons.append(f"resolução de foto ({clip['width']}x{clip['height']}) e duração exata "
                        f"({dur:.1f}s) — parece um modo especial da câmera, revisar à parte")
     elif not dur:
-        s -= 50; reasons.append("não consegui ler o vídeo (arquivo corrompido ou incompleto?)")
+        s += c["unreadable_pts"]; reasons.append("não consegui ler o vídeo (arquivo corrompido ou incompleto?)")
     elif dur < c["too_short_s"]:
-        s -= 50; reasons.append(f"muito curto ({dur:.1f}s) — provável disparo acidental")
+        s += c["too_short_pts"]; reasons.append(f"muito curto ({dur:.1f}s) — provável disparo acidental")
     elif dur < c["short_s"]:
-        s -= 15; reasons.append(f"curto ({dur:.1f}s)")
+        s += c["short_pts"]; reasons.append(f"curto ({dur:.1f}s)")
     elif dur >= c["good_s"]:
-        s += 5; reasons.append("duração boa para corte")
+        s += c["good_duration_pts"]; reasons.append("duração boa para corte")
 
     br = m.get("black_ratio") or 0
-    if br >= 0.9:
-        s -= 60; reasons.append("tela preta (tampa da lente / câmera no bolso?)")
-    elif br >= 0.3:
-        s -= 20; reasons.append(f"{int(br * 100)}% de quadros pretos")
+    if br >= c["black_full_ratio"]:
+        s += c["black_full_pts"]; reasons.append("tela preta (tampa da lente / câmera no bolso?)")
+    elif br >= c["black_some_ratio"]:
+        s += c["black_some_pts"]; reasons.append(f"{int(br * 100)}% de quadros pretos")
     lit, flat, washed = _image_state(clip, c)
     luma = m.get("luma_mean")
     con = contrast(m)
-    is_log = bool(cam.get("log_profile")) and cam.get("log_profile") != "HLG"
+    is_log = _is_log(clip)
     if flat:
         washed = " (imagem lavada/estourada)" if washed else ""
-        s -= 45; reasons.append(f"quase sem contraste{washed} — provavelmente sem conteúdo útil")
+        s += c["flat_pts"]; reasons.append(f"quase sem contraste{washed} — provavelmente sem conteúdo útil")
     elif con is not None and lit:
         if con < c["low_contrast"] and not is_log:
-            s -= 10; reasons.append("pouco contraste")
+            s += c["low_contrast_pts"]; reasons.append("pouco contraste")
         elif con >= (c["log_good_contrast"] if is_log else c["good_contrast"]):
-            s += 5; reasons.append("exposição e contraste ok")
+            s += c["good_contrast_pts"]; reasons.append("exposição e contraste ok")
 
     if luma is not None and lit and not flat:
         if luma < c["dark_yavg"]:
-            s -= 15; reasons.append("subexposto")
+            s += c["dark_pts"]; reasons.append("subexposto")
         elif luma > c["bright_yavg"]:
-            s -= 15; reasons.append("superexposto")
-    if (m.get("clipped_ratio") or 0) >= 0.3:
-        s -= 10; reasons.append("altas luzes estouradas em boa parte do take")
+            s += c["bright_pts"]; reasons.append("superexposto")
+    if (m.get("clipped_ratio") or 0) >= c["clipped_ratio"]:
+        s += c["clipped_pts"]; reasons.append("altas luzes estouradas em boa parte do take")
 
     blur = m.get("blur")
     if lit and not flat:
         if blur is None:
             if m.get("frames_sampled"):  # mediu quadros e não achou borda nenhuma
-                s -= 20; reasons.append("sem detalhe (nenhuma borda nítida na imagem)")
+                s += c["no_detail_pts"]; reasons.append("sem detalhe (nenhuma borda nítida na imagem)")
         elif blur_median:
             rel = blur / blur_median
-            if rel >= 1.6:
-                s -= 25; reasons.append("bem mais desfocado que o resto do material")
-            elif rel >= 1.25:
-                s -= 10; reasons.append("um pouco mais suave/desfocado que a média")
-            elif rel <= 0.8:
-                s += 8; reasons.append("mais nítido que a média")
+            if rel >= c["blur_very_ratio"]:
+                s += c["blur_very_pts"]; reasons.append("bem mais desfocado que o resto do material")
+            elif rel >= c["blur_some_ratio"]:
+                s += c["blur_some_pts"]; reasons.append("um pouco mais suave/desfocado que a média")
+            elif rel <= c["sharp_ratio"]:
+                s += c["sharp_pts"]; reasons.append("mais nítido que a média")
 
     peak = m.get("audio_peak_db")
     if peak is not None and peak >= c["audio_clip_db"]:
-        s -= 5; reasons.append("áudio pode estar clipando")
+        s += c["audio_clip_pts"]; reasons.append("áudio pode estar clipando")
 
     if clip.get("last_attempt"):
-        s += 8; reasons.append("última tentativa de uma sequência de takes")
+        s += c["last_attempt_pts"]; reasons.append("última tentativa de uma sequência de takes")
     fps = clip.get("fps") or 0
     if cam.get("slow_motion"):
-        s += 5; reasons.append(f"slow motion ({cam['slow_motion']})")
+        s += c["slow_pts"]; reasons.append(f"slow motion ({cam['slow_motion']})")
     elif fps >= c["slow_fps"]:
-        s += 5; reasons.append(f"slow motion real ({fps:.0f} fps)")
+        s += c["slow_pts"]; reasons.append(f"slow motion real ({fps:.0f} fps)")
     return max(0, min(100, round(s))), reasons
 
 
@@ -265,7 +297,7 @@ def mark_take_groups(clips: list[dict], gap_s: float | None = None) -> None:
     by_cam: dict[str, list[dict]] = {}
     for c in clips:
         if c.get("kind") == "video" and parse_time(c.get("created_at")):
-            by_cam.setdefault(c.get("camera", {}).get("label", "?"), []).append(c)
+            by_cam.setdefault(camera_label(c), []).append(c)
     for cam_clips in by_cam.values():
         cam_clips.sort(key=lambda c: parse_time(c["created_at"]))
         groups: list[list[dict]] = [[cam_clips[0]]] if cam_clips else []

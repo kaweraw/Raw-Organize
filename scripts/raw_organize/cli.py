@@ -9,8 +9,9 @@ import json
 import sys
 from pathlib import Path
 
-from . import __version__, archives, davinci, ops, probe, report
-from .project import MEMORY_FILE, Project, load_registry, new_op_id, register, resolve, slugify
+from . import __version__, archives, catalog, davinci, ops, probe, report
+from .project import (CATEGORIES, MEMORY_FILE, Project, camera_label, load_registry, rating_of,
+                      register, resolve, slugify)
 
 RATINGS = ("select", "usavel", "descarte", "especial")
 
@@ -81,7 +82,7 @@ def cmd_analisar(a):
 
     def progress(i, n):
         print(f"\r  analisando {i}/{n}", end="", file=sys.stderr, flush=True)
-    e = ops.analyze_project(proj, a.forcar, a.jobs, not a.sem_folhas, progress)
+    e = catalog.analyze_project(proj, a.forcar, a.jobs, not a.sem_folhas, progress)
     print(file=sys.stderr)
     out = report.build(proj)
     print(f"[{e['id']}] analisar: {e['summary']}")
@@ -89,23 +90,24 @@ def cmd_analisar(a):
     print(f"\nRelatório: {out}")
 
 
-SECTIONS = (
-    ("select", "SELECT"), ("usavel", "USAVEL"), ("descarte", "DESCARTE"),
-    ("especial", "ESPECIAL (modo da câmera — revisar à parte)"),
-    ("copia", "CÓPIAS (mesmo take em outra versão)"), ("duplicado", "DUPLICADOS (idênticos)"),
+SECTIONS = (  # ordem do resumo e uma explicação para as categorias que não vêm da nota
+    ("select", ""), ("usavel", ""), ("descarte", ""),
+    ("especial", " (modo da câmera — revisar à parte)"),
+    ("copia", " (mesmo take em outra versão)"), ("duplicado", " (idênticos)"),
 )
 
 
 def _print_summary(proj: Project):
     clips = list(proj.clips.values())
-    for r, title in SECTIONS:
-        group = [c for c in clips if (c.get("rating_override") or c.get("rating")) == r
+    for r, note in SECTIONS:
+        title = CATEGORIES[r].label.upper() + note
+        group = [c for c in clips if rating_of(c) == r
                  and (c.get("kind") == "video" or r == "duplicado")]
         if not group and r in ("especial", "copia", "duplicado"):
             continue
         print(f"\n{title} ({len(group)})")
         for c in sorted(group, key=lambda c: -(c.get("score") or 0))[:25]:
-            cam = (c.get("camera") or {}).get("label", "-")
+            cam = camera_label(c, "-")
             why = "; ".join(c.get("reasons", [])[:3])
             score = c.get("score", "")
             print(f"  {score:>3}  {Path(c['path']).name:<28} {cam:<10} {why}")
@@ -194,7 +196,7 @@ def cmd_avaliar(a):
     proj = resolve(a.projeto)
     c = ops.rate(proj, a.clipe, a.rating, a.nota, a.por)
     report.build(proj)
-    final = c.get("rating_override") or c.get("rating")
+    final = rating_of(c)
     print(f"{Path(c['path']).name}: {final}" + (f" (IA sugere {c['ai_suggestion']})" if c.get("ai_suggestion") else ""))
 
 
@@ -211,15 +213,7 @@ def cmd_nomear(a):
 
 def cmd_pontuar(a):
     proj = resolve(a.projeto)
-    op = new_op_id()
-    proj.snapshot(op)  # antes de mudar os limiares: desfazer volta os antigos
-    sc = proj.meta.setdefault("scoring", {})
-    if a.select is not None:
-        sc["select"] = a.select
-    if a.descarte is not None:
-        sc["discard"] = a.descarte
-    ops.rescore(proj)
-    ops._finish_op(proj, op, "pontuar", [], f"limiares select≥{sc.get('select', 75)} descarte<{sc.get('discard', 45)}")
+    catalog.set_thresholds(proj, a.select, a.descarte)
     report.build(proj)
     _print_summary(proj)
     print("\nRode `raw-organize organizar` para ver o novo plano de pastas.")
@@ -233,15 +227,15 @@ def cmd_lote(a):
     if a.pendentes:
         vids = [c for c in vids if not c.get("ai_suggestion")]
     if a.rating:
-        vids = [c for c in vids if (c.get("rating_override") or c.get("rating")) == a.rating]
+        vids = [c for c in vids if rating_of(c) == a.rating]
     vids.sort(key=lambda c: c["path"])
     items = [{
         "clipe": Path(c["path"]).name, "id": c["id"], "caminho": str(proj.abs(c["path"])),
         "folha_de_contato": str(proj.abs(c["contact_sheet"])) if c.get("contact_sheet") else None,
         "camera": (c.get("camera") or {}).get("name"), "duracao_s": c.get("duration"),
-        "nota": c.get("score"), "rating": c.get("rating_override") or c.get("rating"),
+        "nota": c.get("score"), "rating": rating_of(c),
         "motivos": c.get("reasons"), "grupo_take": c.get("take_group"),
-        "fps": c.get("fps"), "faixa_dinamica": ops._dynamic_range(c), "tem_audio": c.get("has_audio"),
+        "fps": c.get("fps"), "faixa_dinamica": catalog.dynamic_range(c), "tem_audio": c.get("has_audio"),
         "nome_aprovado": c.get("display_name"), "nome_sugerido_ia": c.get("ai_name"),
     } for c in vids]
     batches = [items[i:i + a.tamanho] for i in range(0, len(items), a.tamanho)]

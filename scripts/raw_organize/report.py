@@ -5,10 +5,9 @@ import html
 import json
 from pathlib import Path
 
-from .project import REVIEW_DIR, Project
+from .project import CATEGORIES, REVIEW_DIR, Project, camera_label, rating_of
 
-LABELS = {"select": "Select", "usavel": "Usável", "descarte": "Descarte", "especial": "Especial",
-          "copia": "Cópia", "duplicado": "Duplicado"}
+LABELS = {k: CATEGORIES[k].label for k in ("select", "usavel", "descarte", "especial", "copia", "duplicado")}
 
 
 def _fmt_dur(s: float | None) -> str:
@@ -25,7 +24,7 @@ def build(proj: Project) -> Path:
                     key=lambda c: -(c.get("score") or 0))
     cards = []
     for c in videos:
-        rating = c.get("rating_override") or c.get("rating") or "usavel"
+        rating = rating_of(c, "usavel")
         cam = c.get("camera") or {}
         sheet = ""
         if c.get("contact_sheet"):
@@ -66,9 +65,9 @@ def build(proj: Project) -> Path:
     <code>{html.escape(c['path'])}</code>
   </div>
 </article>""")
-    cams = sorted({(c.get("camera") or {}).get("label", "?") for c in videos})
+    cams = sorted({camera_label(c) for c in videos})
     cam_buttons = "".join(f'<button data-cam="{html.escape(x)}">{html.escape(x)}</button>' for x in cams)
-    counts = {k: sum(1 for c in videos if (c.get("rating_override") or c.get("rating")) == k) for k in LABELS}
+    counts = {k: sum(1 for c in videos if rating_of(c) == k) for k in LABELS}
     rating_buttons = "".join(f'<button data-rating="{k}">{LABELS[k]} ({n})</button>'
                              for k, n in counts.items() if n)
     page = f"""<!doctype html>

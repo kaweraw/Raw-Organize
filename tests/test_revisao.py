@@ -1,12 +1,11 @@
 """Regressões da revisão completa: cada teste reproduz um bug encontrado."""
-import os
 import time
 import zipfile
 from pathlib import Path
 
 import pytest
 
-from raw_organize import analyze, davinci, ops
+from raw_organize import analyze, catalog, davinci, ops
 from raw_organize.project import Project
 
 
@@ -62,8 +61,8 @@ def test_one_broken_clip_does_not_abort_the_analysis(tmp_path, monkeypatch):
         clip.update(duration=10.0, analyzed_at="agora")
         return clip
 
-    monkeypatch.setattr(ops, "_analyze_one", fake)
-    entry = ops.analyze_project(proj, jobs=2, sheets=False)
+    monkeypatch.setattr(catalog, "_analyze_one", fake)
+    entry = catalog.analyze_project(proj, jobs=2, sheets=False)
     by_name = {Path(c["path"]).name: c for c in proj.clips.values()}
     assert "analyzed_at" in by_name["BOM.MP4"] and "score" in by_name["BOM.MP4"]
     assert "arquivo travado" in by_name["RUIM.MP4"]["analysis_error"]
@@ -80,9 +79,9 @@ def test_ctrl_c_keeps_what_was_already_analyzed(tmp_path, monkeypatch):
         clip.update(duration=10.0, analyzed_at="agora")
         return clip
 
-    monkeypatch.setattr(ops, "_analyze_one", fake)
+    monkeypatch.setattr(catalog, "_analyze_one", fake)
     with pytest.raises(KeyboardInterrupt):
-        ops.analyze_project(proj, jobs=1, sheets=False)
+        catalog.analyze_project(proj, jobs=1, sheets=False)
     saved = Project(proj.root).clips.values()
     assert any(Path(c["path"]).name == "BOM.MP4" and "analyzed_at" in c for c in saved)
 
@@ -99,11 +98,11 @@ def test_photo_stops_being_duplicate_when_the_original_is_gone(tmp_path):
     inbox.mkdir(exist_ok=True)
     (inbox / "IMG_0001.JPG").write_bytes(b"foto")
     (inbox / "IMG_0001 (1).JPG").write_bytes(b"foto")
-    ops.analyze_project(proj, sheets=False)
+    catalog.analyze_project(proj, sheets=False)
     copy = next(c for c in proj.clips.values() if "(1)" in c["path"])
     assert copy["rating"] == "duplicado"
     (inbox / "IMG_0001.JPG").unlink()
-    ops.analyze_project(proj, sheets=False)
+    catalog.analyze_project(proj, sheets=False)
     assert copy.get("rating") != "duplicado"
     dst = next(m["dst"] for m in ops.plan(proj) if "(1)" in m["src"])
     assert not dst.startswith("98_DUPLICADOS")
@@ -176,7 +175,7 @@ def test_undo_of_organizar_brings_back_the_old_layout(tmp_path):
     proj = _proj(tmp_path)
     (proj.root / "00_ENTRADA").mkdir(exist_ok=True)
     (proj.root / "00_ENTRADA" / "C0001.MP4").write_bytes(b"video")
-    ops.discover(proj)
+    catalog.discover(proj)
     proj.save()
     before = proj.meta["layout"]
     cli.main(["organizar", "-p", str(proj.root), "--layout", "camera", "--aplicar"])
@@ -213,3 +212,72 @@ def test_old_snapshots_still_restore(tmp_path):
     layout = proj.meta["layout"]
     assert proj.restore_snapshot("op-velha")
     assert "abc" in proj.clips and proj.meta["layout"] == layout
+
+
+# ---- terceira rodada (o que ficou da revisão em dois eixos)
+
+def _memory(proj) -> str:
+    return (proj.root / "MEMORIA.md").read_text(encoding="utf-8")
+
+
+def test_undo_removes_the_review_notes_it_wrote_in_memory(tmp_path):
+    proj = _proj(tmp_path)
+    (proj.root / "00_ENTRADA").mkdir(exist_ok=True)
+    (proj.root / "00_ENTRADA" / "C0001.MP4").write_bytes(b"video")
+    catalog.discover(proj)
+    proj.save()
+    ops.rate(proj, "C0001.MP4", "descarte", "foco errado", by="ia")
+    ops.name_clip(proj, "C0001.MP4", "Agachamento", "bom ângulo", by="ia")
+    assert "foco errado" in _memory(proj) and "sugere nome **Agachamento**" in _memory(proj)
+    ops.undo(proj)  # o histórico automático ainda cita a operação (riscada); a anotação sai
+    assert "sugere nome **Agachamento**" not in _memory(proj) and "foco errado" in _memory(proj)
+    ops.undo(proj)
+    assert "foco errado" not in _memory(proj)
+
+
+def test_undo_keeps_memory_lines_written_by_hand(tmp_path):
+    proj = _proj(tmp_path)
+    (proj.root / "00_ENTRADA").mkdir(exist_ok=True)
+    (proj.root / "00_ENTRADA" / "C0001.MP4").write_bytes(b"video")
+    catalog.discover(proj)
+    proj.save()
+    ops.rate(proj, "C0001.MP4", None, "cliente adorou", by="voce")
+    mem = proj.root / "MEMORIA.md"
+    mem.write_text(_memory(proj) + "\n- anotação minha: cliente adorou\n", encoding="utf-8")
+    ops.undo(proj)
+    assert "anotação minha: cliente adorou" in _memory(proj)
+
+
+def test_memory_without_auto_markers_keeps_handwritten_notes(tmp_path):
+    proj = _proj(tmp_path)
+    mem = proj.root / "MEMORIA.md"
+    mem.write_text("# Memória\n\nMinhas notas que eu escrevi à mão.\n", encoding="utf-8")
+    proj.write_memory()
+    text = _memory(proj)
+    assert "Minhas notas que eu escrevi à mão." in text
+    assert "Status (automático)" in text
+
+
+def test_every_scoring_weight_can_be_tuned_per_project():
+    # CLAUDE.md: as heurísticas ficam em analyze.SCORING (nada de número solto dentro da função)
+    short = {"kind": "video", "duration": 1.0, "metrics": {}}
+    assert analyze.score_clip(short, None)[0] == analyze.SCORING["base"] + analyze.SCORING["too_short_pts"]
+    assert analyze.score_clip(short, None, {"too_short_pts": -10})[0] == analyze.SCORING["base"] - 10
+    sharp = {"kind": "video", "duration": 5.0, "metrics": {"blur": 2.0, "black_ratio": 0}}
+    assert analyze.score_clip(sharp, 4.0, {"sharp_pts": 20})[0] - analyze.score_clip(sharp, 4.0)[0] == 12
+    last = {"kind": "video", "duration": 5.0, "metrics": {}, "last_attempt": True}
+    assert analyze.score_clip(last, None, {"last_attempt_pts": 0})[0] == analyze.SCORING["base"]
+
+
+def test_undo_removes_memory_lines_from_a_windows_file(tmp_path):
+    # no Windows o MEMORIA.md fica com \r\n (write_text ou editor); o desfazer precisa achar a linha mesmo assim
+    proj = _proj(tmp_path)
+    (proj.root / "00_ENTRADA").mkdir(exist_ok=True)
+    (proj.root / "00_ENTRADA" / "C0001.MP4").write_bytes(b"video")
+    catalog.discover(proj)
+    proj.save()
+    ops.name_clip(proj, "C0001.MP4", "Agachamento", "bom ângulo", by="ia")
+    mem = proj.root / "MEMORIA.md"
+    mem.write_bytes(mem.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+    ops.undo(proj)
+    assert "sugere nome **Agachamento**" not in _memory(proj)

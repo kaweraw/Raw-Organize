@@ -41,9 +41,9 @@ def classify(path: Path) -> str:
     return "other"
 
 
-def walk(root: Path, skip_dirs: set[str] | None = None) -> list[Path]:
+def walk(root: Path) -> list[Path]:
     """Lista arquivos recursivamente, pulando pastas gerenciadas e lixo do sistema."""
-    skip = MANAGED_DIRS | (skip_dirs or set())
+    skip = MANAGED_DIRS
     out: list[Path] = []
     for p in sorted(root.rglob("*")):
         rel_parts = p.relative_to(root).parts
@@ -93,10 +93,3 @@ def group_sidecars(files: list[Path]) -> tuple[dict[Path, list[Path]], list[Path
         else:
             groups[video].append(f)
     return groups, orphans
-
-
-def sony_xml_for(video: Path, sidecars: list[Path]) -> Path | None:
-    for s in sidecars:
-        if s.suffix.lower() == ".xml":
-            return s
-    return None

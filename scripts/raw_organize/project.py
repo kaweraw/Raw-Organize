@@ -8,23 +8,44 @@ import re
 import secrets
 from datetime import datetime
 from pathlib import Path
+from typing import NamedTuple
 
 STATE_DIR = ".raw-organize"
 MEMORY_FILE = "MEMORIA.md"
 AUTO_START = "<!-- RAW-ORGANIZE:AUTO:START (gerado automaticamente — não edite entre estas marcas) -->"
 AUTO_END = "<!-- RAW-ORGANIZE:AUTO:END -->"
 
-BUCKETS = {
-    "select": "01_SELECTS",
-    "usavel": "02_USAVEIS",
-    "descarte": "03_DESCARTE",
-    "audio": "04_AUDIO",
-    "photo": "05_FOTOS",
-    "especial": "06_ESPECIAIS",   # modo especial da câmera (ex.: 1 s em resolução de foto)
-    "copia": "97_COPIAS",         # mesmo take em outra versão (SDR, reexportado)
-    "duplicado": "98_DUPLICADOS", # idêntico byte a byte a outro arquivo
-    "other": "99_OUTROS",
+class Category(NamedTuple):
+    label: str                # como aparece para você (relatório, resumo, palavra-chave)
+    folder: str               # pasta no projeto
+    resolve_bin: str | None   # bin no DaVinci Resolve (None: não vai para o Resolve)
+    resolve_color: str | None
+
+
+CATEGORIES = {  # a única tabela de categorias: pastas, relatório, CLI e Resolve leem daqui
+    "select": Category("Select", "01_SELECTS", "01 SELECTS", "Green"),
+    "usavel": Category("Usável", "02_USAVEIS", "02 USÁVEIS", "Yellow"),
+    "descarte": Category("Descarte", "03_DESCARTE", "03 DESCARTE", "Orange"),
+    "audio": Category("Áudio", "04_AUDIO", "04 ÁUDIO", "Blue"),
+    "photo": Category("Foto", "05_FOTOS", None, None),
+    "especial": Category("Especial", "06_ESPECIAIS", "06 ESPECIAIS", "Purple"),  # modo especial da câmera
+    "copia": Category("Cópia", "97_COPIAS", "97 CÓPIAS", "Brown"),        # mesmo take em outra versão
+    "duplicado": Category("Duplicado", "98_DUPLICADOS", None, None),      # idêntico byte a byte
+    "other": Category("Outros", "99_OUTROS", None, None),
 }
+BUCKETS = {k: c.folder for k, c in CATEGORIES.items()}
+
+
+def rating_of(clip: dict, default: str | None = None) -> str | None:
+    """Categoria final do take: a sua escolha (rating_override) vale mais que a da heurística."""
+    return clip.get("rating_override") or clip.get("rating") or default
+
+
+def camera_label(clip: dict, default: str = "?") -> str:
+    """Rótulo curto da câmera (FX30, A7IV...) ou `default` se não foi detectada."""
+    return (clip.get("camera") or {}).get("label") or default
+
+
 INBOX = "00_ENTRADA"
 SNAPSHOT_SETTINGS = ("scoring", "layout")  # ajustes que o desfazer também volta
 REVIEW_DIR = "_REVIEW"
@@ -44,12 +65,15 @@ def slugify(text: str) -> str:
 
 
 def _read_memory(path: Path) -> str:
-    """A memória é editada à mão; editor antigo do Windows pode salvar em cp1252 em vez de UTF-8."""
+    """A memória é editada à mão; editor antigo do Windows pode salvar em cp1252 em vez de UTF-8.
+
+    Quebras de linha viram \\n (no Windows o arquivo tem \\r\\n), senão o desfazer não acha as linhas."""
     data = path.read_bytes()
     try:
-        return data.decode("utf-8")
+        text = data.decode("utf-8")
     except UnicodeDecodeError:
-        return data.decode("cp1252", errors="replace")
+        text = data.decode("cp1252", errors="replace")
+    return text.replace("\r\n", "\n")
 
 
 def _atomic_write(path: Path, text: str) -> None:
@@ -138,6 +162,7 @@ class Project:
         self.root = Path(root)
         self.state = self.root / STATE_DIR
         self._meta: dict | None = None
+        self._memory_lines: list[str] = []
         self._clips: dict | None = None
         self._lockfile = None
 
@@ -241,6 +266,7 @@ class Project:
     def snapshot(self, op_id: str) -> None:
         """Fotografa os clipes e os ajustes que uma operação pode mudar (limiares, layout)."""
         self.clips  # garante que a lista atual foi carregada antes de fotografar
+        self._memory_lines = []  # linhas que esta operação escrever no MEMORIA.md (o desfazer tira)
         settings = {k: self.meta[k] for k in SNAPSHOT_SETTINGS if k in self.meta}
         _atomic_write(self.state / "snapshots" / f"{op_id}.json",
                       json.dumps({"clips": self._clips, "settings": settings}, ensure_ascii=False))
@@ -267,11 +293,15 @@ class Project:
         auto = self._render_auto()
         if path.exists():
             text = _read_memory(path)
+            block = f"{AUTO_START}\n{auto}\n{AUTO_END}"
             if AUTO_START in text and AUTO_END in text:
                 pre, rest = text.split(AUTO_START, 1)
                 _, post = rest.split(AUTO_END, 1)
-                path.write_text(encoding="utf-8", data=f"{pre}{AUTO_START}\n{auto}\n{AUTO_END}{post}")
-                return path
+                path.write_text(encoding="utf-8", data=f"{pre}{block}{post}")
+            else:  # marcadores apagados à mão: põe o bloco de volta no topo, sem perder o resto
+                title, sep, rest = text.partition("\n") if text.startswith("# ") else ("", "", text)
+                path.write_text(encoding="utf-8", data=f"{title}{sep}\n{block}\n\n{rest.lstrip()}")
+            return path
         m = self.meta
         who = f"Cliente: **{m['client']}**" if m.get("type") == "cliente" else "Projeto pessoal"
         path.write_text(encoding="utf-8", data=
@@ -306,6 +336,22 @@ class Project:
         else:
             content = content.rstrip("\n") + f"\n\n{header}\n\n{line}"
         path.write_text(encoding="utf-8", data=content)
+        self._memory_lines.append(line)
+
+    def take_memory_lines(self) -> list[str]:
+        """Linhas escritas na memória desde o último snapshot (vão para o journal da operação)."""
+        lines, self._memory_lines = self._memory_lines, []
+        return lines
+
+    def remove_memory_lines(self, lines: list[str]) -> None:
+        """Desfazer: tira da memória exatamente as linhas que a operação escreveu."""
+        path = self.root / MEMORY_FILE
+        if not lines or not path.exists():
+            return
+        content = _read_memory(path)
+        for line in lines:
+            content = content.replace(line, "", 1)
+        path.write_text(encoding="utf-8", data=content)
 
     def _render_auto(self) -> str:
         clips = list(self.clips.values())
@@ -329,7 +375,7 @@ class Project:
             lines.append(f"- Perfis de cor: {', '.join(sorted(logs))} (precisa de LUT/conversão)")
         ratings: dict[str, int] = {}
         for c in videos:
-            r = c.get("rating_override") or c.get("rating")
+            r = rating_of(c)
             if r:
                 ratings[r] = ratings.get(r, 0) + 1
         if ratings:

@@ -7,7 +7,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from conftest import needs_ffmpeg
-from raw_organize import davinci, ops
+from raw_organize import catalog, davinci, ops
 from raw_organize.project import Project
 
 
@@ -34,7 +34,7 @@ def _script_data(script: Path) -> dict:
 def test_export_for_resolve(dump, tmp_path):
     proj = Project.create(tmp_path / "P", "Zanca", "cliente", "Zanca")
     ops.ingest(proj, [dump / "CARTAO_FX30"])
-    ops.analyze_project(proj, sheets=False)
+    catalog.analyze_project(proj, sheets=False)
     c3 = next(c for c in proj.clips.values() if c["path"].endswith("C0003.MP4"))
     ops.name_clip(proj, c3["id"], "Snatch de calça jeans", "melhor ação")
     ops.rate(proj, c3["id"], "select", None)
