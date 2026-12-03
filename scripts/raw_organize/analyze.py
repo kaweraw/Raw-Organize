@@ -184,6 +184,8 @@ def score_clip(clip: dict, blur_median: float | None, cfg: dict | None = None) -
     if is_special(clip):
         reasons.append(f"resolução de foto ({clip['width']}x{clip['height']}) e duração exata "
                        f"({dur:.1f}s) — parece um modo especial da câmera, revisar à parte")
+    elif not dur:
+        s -= 50; reasons.append("não consegui ler o vídeo (arquivo corrompido ou incompleto?)")
     elif dur < c["too_short_s"]:
         s -= 50; reasons.append(f"muito curto ({dur:.1f}s) — provável disparo acidental")
     elif dur < c["short_s"]:

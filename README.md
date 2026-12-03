@@ -278,7 +278,7 @@ só duração não basta.
 
 | Derruba | Sobe |
 |---|---|
-| Disparo acidental (menos de 1,5 s) | Duração boa (8 s ou mais) |
+| Disparo acidental (menos de 1,5 s) ou vídeo que não abre | Duração boa (8 s ou mais) |
 | Tela preta | Contraste ok |
 | Imagem sem contraste ou lavada | Mais nítido que a média da câmera |
 | Desfocado em comparação com a mesma câmera | Última tentativa de uma sequência de takes |

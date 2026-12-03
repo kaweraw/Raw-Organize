@@ -17,8 +17,9 @@ import signal
 import statistics
 import subprocess
 import sys
+import time
 import zipfile
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from . import analyze, archives, cameras, media, probe
@@ -75,6 +76,11 @@ def _write_member(zf: zipfile.ZipFile, info: zipfile.ZipInfo, target: Path) -> N
     target.parent.mkdir(parents=True, exist_ok=True)
     with zf.open(info) as src, target.open("wb") as dst:
         shutil.copyfileobj(src, dst, 8 * 1024 * 1024)
+    try:  # a data de gravação vira a data do arquivo (grupos de take, pastas por data)
+        ts = time.mktime(info.date_time + (0, 0, -1))
+        os.utime(target, (ts, ts))
+    except (OverflowError, ValueError, OSError):
+        pass
 
 
 def safe_extract(zip_path: Path, dest: Path) -> list[Path]:
@@ -126,7 +132,7 @@ def _finish_op(proj: Project, op_id: str, kind: str, actions: list[dict], summar
 
 def _cleanup_incomplete(proj: Project, action: dict) -> bool:
     """Trata a ação que estava no meio quando o processo parou. Retorna True se ela terminou."""
-    src, dst = Path(action["src"]), proj.abs(action["dst"])
+    src, dst = proj.abs(action["src"]), proj.abs(action["dst"])
     if action["type"] == "move" and dst.exists() and not src.exists():
         return True  # renomeação atômica chegou a acontecer
     if dst.exists() and src.exists() and action["type"] in ("copy", "move", "extract"):
@@ -345,34 +351,40 @@ def _extract(proj: Project, rec: Recorder, archive: Path, dest: Path, kinds, cou
     if archive.suffix.lower() in archives.EXTERNAL_EXT:
         _extract_external(proj, rec, archive, dest, kinds, counts)
         return
-    zip_path = archive
-    with zipfile.ZipFile(zip_path) as zf:
+    with zipfile.ZipFile(archive) as zf:
         members = list(_zip_members(zf, dest))
         wanted = _wanted_filter([t for _, t in members], kinds)
         for info, target in members:
-            if not wanted(target):
-                continue
-            if target.exists():
-                if target.stat().st_size == info.file_size:
-                    counts["ja_estavam"] += 1
-                    continue
-                target = _unique(target, set())
-            rec.begin({"type": "extract", "src": str(zip_path), "dst": proj.rel(target)})
-            _write_member(zf, info, target)
-            rec.done()
-            counts["extraidos"] += 1
+            if wanted(target):
+                _put_extracted(proj, rec, archive, target, info.file_size,
+                               lambda t: _write_member(zf, info, t), counts)
+
+
+def _put_extracted(proj: Project, rec: Recorder, archive: Path, target: Path, size: int, write,
+                   counts) -> None:
+    """Põe um arquivo do compactado no projeto, com registro. Mesmo nome e tamanho = já estava."""
+    if target.exists():
+        if target.stat().st_size == size:
+            counts["ja_estavam"] += 1
+            return
+        target = _unique(target, set())
+    target.parent.mkdir(parents=True, exist_ok=True)
+    rec.begin({"type": "extract", "src": str(archive), "dst": proj.rel(target)})
+    write(target)
+    rec.done()
+    counts["extraidos"] += 1
 
 
 def _extract_external(proj: Project, rec: Recorder, archive: Path, dest: Path, kinds, counts) -> None:
     """.rar/.7z: extrai numa pasta temporária do projeto e traz arquivo por arquivo (com registro)."""
-    names = [n for n in (archives.list_names(archive) or [])
-             if media.classify(Path(n)) != "junk" and "__MACOSX/" not in n]
-    if names and all((dest / n).exists() for n in names):
-        counts["ja_estavam"] += len(names)  # reimportação: não extrai tudo de novo para nada
-        return
     tmp = proj.state / TMP_DIR / new_op_id()
     try:
         try:
+            names = [n for n in (archives.list_names(archive) or [])
+                     if media.classify(Path(n)) != "junk" and "__MACOSX/" not in n]
+            if names and all((dest / n).exists() for n in names):
+                counts["ja_estavam"] += len(names)  # reimportação: não extrai tudo de novo para nada
+                return
             archives.extract_all(archive, tmp)
         except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as e:
             counts["compactados_com_erro"] = counts.get("compactados_com_erro", 0) + 1
@@ -381,19 +393,9 @@ def _extract_external(proj: Project, rec: Recorder, archive: Path, dest: Path, k
         files = media.walk(tmp)
         wanted = _wanted_filter(files, kinds)
         for f in files:
-            if not wanted(f):
-                continue
-            target = dest / f.relative_to(tmp)
-            if target.exists():
-                if target.stat().st_size == f.stat().st_size:
-                    counts["ja_estavam"] += 1
-                    continue
-                target = _unique(target, set())
-            target.parent.mkdir(parents=True, exist_ok=True)
-            rec.begin({"type": "extract", "src": str(archive), "dst": proj.rel(target)})
-            shutil.move(str(f), target)
-            rec.done()
-            counts["extraidos"] += 1
+            if wanted(f):
+                _put_extracted(proj, rec, archive, dest / f.relative_to(tmp), f.stat().st_size,
+                               lambda t: shutil.move(str(f), t), counts)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -468,6 +470,15 @@ def _analyze_one(proj: Project, clip: dict, sheets: bool) -> dict:
         clip["metrics"] = metrics
     clip["analyzed_at"] = now_iso()
     return clip
+
+
+def _analyze_safe(proj: Project, clip: dict, sheets: bool) -> None:
+    """Um arquivo com problema não derruba a análise dos outros; fica anotado e é tentado de novo."""
+    try:
+        _analyze_one(proj, clip, sheets)
+        clip.pop("analysis_error", None)
+    except Exception as e:  # noqa: BLE001 — qualquer falha num clipe vira anotação, não aborta o lote
+        clip["analysis_error"] = f"{type(e).__name__}: {e}"[:300]
 
 
 _DUP_MARK = re.compile(r"(\(\d+\)|\bcopy\b|\bc[oó]pia\b)", re.IGNORECASE)
@@ -591,6 +602,9 @@ def rescore(proj: Project) -> None:
             c["reasons"] = [f"idêntico (byte a byte) a {Path(keeper.get('path', '?')).name}"]
             continue
         if c.get("kind") != "video" or "analyzed_at" not in c:
+            if c.get("rating") == "duplicado":  # o original sumiu: deixou de ser duplicado
+                c.pop("rating")
+                c.pop("reasons", None)
             continue
         c["score"], c["reasons"] = analyze.score_clip(
             c, medians.get(c.get("camera", {}).get("label", "?")), cfg)
@@ -611,16 +625,25 @@ def analyze_project(proj: Project, force: bool = False, jobs: int = 4, sheets: b
     todo = [c for c in proj.clips.values()
             if c["kind"] in ("video", "audio", "photo") and (force or "analyzed_at" not in c)
             and proj.abs(c["path"]).exists()]
-    done = 0
-    with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
-        for _ in pool.map(lambda c: _analyze_one(proj, c, sheets), todo):
-            done += 1
+    pool = ThreadPoolExecutor(max_workers=max(1, jobs))
+    try:
+        futures = [pool.submit(_analyze_safe, proj, c, sheets) for c in todo]
+        for done, fut in enumerate(as_completed(futures), 1):
+            fut.result()
             if progress:
                 progress(done, len(todo))
+    except KeyboardInterrupt:  # Ctrl+C: o que já foi analisado fica salvo
+        pool.shutdown(wait=False, cancel_futures=True)
+        proj.save()
+        raise
+    pool.shutdown()
+    failed = sum(1 for c in todo if c.get("analysis_error"))
     dups = find_duplicates(proj)
     copies = find_copies(proj)
     rescore(proj)
-    summary = f"{added} arquivos novos, {len(todo)} analisados"
+    summary = f"{added} arquivos novos, {len(todo) - failed} analisados"
+    if failed:
+        summary += f", {failed} com erro (rode de novo para tentar outra vez)"
     if dups:
         summary += f", {dups} duplicados"
     if copies:
@@ -768,7 +791,9 @@ def undo(proj: Project, op_id: str | None = None) -> list[dict]:
             elif a["type"] == "extract":
                 for f in a.get("files") or [a["dst"]]:  # "files": formato antigo (v0.1.0)
                     fp = proj.abs(f)
-                    if fp.is_file():
+                    if fp.is_file() and not src.exists():
+                        warnings.append(f"mantive {f}: o compactado original não existe mais")
+                    elif fp.is_file():
                         fp.unlink()
                         emptied.add(fp.parent)
         for d in sorted(emptied, key=lambda d: len(d.parts), reverse=True):
