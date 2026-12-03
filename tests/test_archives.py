@@ -90,7 +90,7 @@ def test_rar_dropped_in_project_folder_is_extracted_in_place(tmp_path, monkeypat
 
 def test_no_tool_gives_install_hint(tmp_path, monkeypatch):
     monkeypatch.setattr(archives, "tools", lambda: [])
-    with pytest.raises(RuntimeError, match="7-Zip"):
+    with pytest.raises(RuntimeError, match="brew install unar"):
         archives.extract_all(DATA / "cartao.rar", tmp_path / "out")
 
 
@@ -152,3 +152,12 @@ def test_broken_archive_is_skipped_and_the_rest_is_imported(tmp_path, monkeypatc
     entry = ops.ingest(proj, [src])
     assert "1 compactados com erro" in entry["summary"] and not entry.get("partial")
     assert [Path(f).name for f in _files(proj.root / "00_ENTRADA")] == ["IMG_0001.MOV"]
+
+
+@pytest.mark.skipif(not any(k == "unar" for k, _ in archives.tools()), reason="sem unar")
+def test_unar_opens_multi_volume_rar(tmp_path, monkeypatch):
+    # no Mac, RAR em partes depende do unar (brew install unar)
+    only = [t for t in archives.tools() if t[0] == "unar"]
+    monkeypatch.setattr(archives, "tools", lambda: only)
+    assert archives.extract_all(DATA / "grande.part1.rar", tmp_path / "out") == "unar"
+    assert (tmp_path / "out" / "CARTAO" / "DCIM" / "C0001.MP4").is_file()

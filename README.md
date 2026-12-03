@@ -108,7 +108,8 @@ Para conferir, diga *"roda o doctor do raw-organize"*.
   `RAW_ORGANIZE_FFMPEG_DIR` com o caminho dessa pasta.
 - O `exiftool` é opcional. Ele melhora a detecção de Canon, Panasonic e das fotos.
 - **RAR e 7z** usam o `tar` que já vem no Mac e no Windows 10/11. RAR dividido em partes
-  (`.part1.rar`, `.part2.rar`) precisa do 7-Zip: `brew install sevenzip` ou `winget install 7zip.7zip`.
+  (`.part1.rar`, `.part2.rar`) precisa de mais uma ferramenta: no Mac `brew install unar`, no
+  Windows `winget install 7zip.7zip`.
 - No app Claude (Mac e Windows), a parte de código usa os mesmos plugins do terminal.
 
 </details>
@@ -363,7 +364,7 @@ scripts/raw_organize/    motor em Python (só stdlib + FFmpeg)
   probe.py     ffprobe, exiftool e onde está o FFmpeg
   cameras.py   detecção de câmera
   analyze.py   métricas, nota, especiais, impressão digital (dHash)
-  archives.py  .rar e .7z pelo tar do sistema, 7-Zip ou unrar
+  archives.py  .rar e .7z pelo tar do sistema, 7-Zip, unrar ou unar
   ops.py       importar, analisar, duplicados, cópias, organizar, nomear, desfazer
   davinci.py   script do Resolve, FCPXML e CSV
   project.py   estado, registro, MEMORIA.md, trava

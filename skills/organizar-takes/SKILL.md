@@ -38,7 +38,7 @@ Referência completa dos subcomandos: [reference.md](reference.md).
    - Pergunte também o briefing (o que é o vídeo, formato, prazo) e passe em `--briefing`.
 3. **Importar.** `RO importar <fontes...> -p <projeto> [--verificar] [--mover] [--so-video]`.
    - Aceita pastas, cartões, `.zip`, `.rar`, `.7z` **e arquivos soltos** (os sidecars vizinhos vão junto).
-     RAR/7z usa o `tar` do sistema (já vem no Mac e no Windows 10/11); se falhar, 7-Zip. Erro de
+     RAR/7z usa o `tar` do sistema (já vem no Mac e no Windows 10/11); se falhar, 7-Zip, unrar ou unar (RAR em partes no Mac: `brew install unar`). Erro de
      ferramenta → mostre a dica de instalação que o comando imprime.
    - Se o cartão tem fotos e o usuário só quer vídeo, use `--so-video`. Pergunte se não souber.
    - Interrompeu (Ctrl+C, cabo, energia)? Nada se perde: o próximo comando avisa e registra o que

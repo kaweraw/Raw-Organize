@@ -1,6 +1,7 @@
 """Extração de .rar e .7z com uma ferramenta do sistema (o Python só lê .zip sozinho).
 
 Ordem: bsdtar (é o `tar` que já vem no Mac e no Windows 10/11), 7-Zip, unrar, unar.
+RAR em partes: o bsdtar não abre; no Mac use o unar (o 7-Zip do Homebrew vem sem RAR).
 Se uma falhar (ex.: tar sem suporte a RAR5), tenta a próxima.
 """
 from __future__ import annotations
@@ -15,8 +16,8 @@ ZIP_EXT = {".zip"}
 EXTERNAL_EXT = {".rar", ".7z"}
 _LATER_PART = re.compile(r"\.part0*(?:[2-9]|[1-9]\d+)\.rar$", re.IGNORECASE)
 
-INSTALL_HINT = ("Para abrir .rar/.7z instale o 7-Zip (Mac: brew install sevenzip · "
-                "Windows: winget install 7zip.7zip · Linux: sudo apt install libarchive-tools).")
+INSTALL_HINT = ("Para abrir .rar/.7z (e RAR em partes) instale: Mac → brew install unar · "
+                "Windows → winget install 7zip.7zip · Linux → sudo apt install unrar libarchive-tools.")
 
 
 def stem(path: Path) -> str:
@@ -76,7 +77,7 @@ def _command(kind: str, exe: str, archive: Path, out: Path) -> list[str]:
         return [exe, "x", "-y", f"-o{out}", str(archive)]
     if kind == "unrar":
         return [exe, "x", "-o-", "-y", "-p-", str(archive), str(out) + os.sep]
-    return [exe, "-q", "-f", "-o", str(out), str(archive)]  # unar
+    return [exe, "-q", "-f", "-D", "-o", str(out), str(archive)]  # unar; -D: sem pasta extra
 
 
 def list_names(archive: Path) -> list[str] | None:
