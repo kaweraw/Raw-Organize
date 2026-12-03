@@ -58,6 +58,9 @@ No Claude Code:
 
 Peça ao Claude *"roda o doctor do raw-organize"* para conferir se o FFmpeg foi encontrado.
 
+Funciona igual no Claude Code do terminal e na parte de código do app Claude (Mac e Windows): os
+mesmos comandos de instalação, os mesmos `/raw-organize:*` e a mesma conversa em português.
+
 ---
 
 ## Como usar
@@ -103,6 +106,9 @@ O plugin pergunta o layout antes de organizar:
 | `selecao` | `01_SELECTS/KAWE0065.MOV` | projeto, uma câmera só |
 | `rating` | `01_SELECTS/FX30/C0001.MP4` | seleção + câmera (multicâmera) |
 | `camera` | `FX30/2026-11-20/C0001.MP4` | a câmera manda |
+| `date` | `2026-11-20/FX30/C0001.MP4` | gravação de vários dias |
+
+Duplicados, cópias e especiais vão sempre para as pastas deles, em qualquer layout.
 
 ```
 Zanca/
@@ -118,9 +124,11 @@ Zanca/
 ├── 98_DUPLICADOS/      ← idênticos byte a byte ("arquivo (1).MOV")
 ├── 99_OUTROS/          ← zips originais, XMLs do cartão
 ├── _REVIEW/relatorio.html   ← todos os takes, com folha de contato, nota, motivo e nome
+├── _REVIEW/folhas/     ← 12 quadros de cada take (o que o subagente revisor olha)
 └── .raw-organize/      ← estado e histórico (é o que permite desfazer)
 ```
 
+Durante a importação os arquivos ficam em `00_ENTRADA/`; ao organizar, essa pasta esvazia e some.
 Os sidecars acompanham o clipe (`C0001M01.XML` da Sony, `.LRV/.THM` da GoPro, `.SRT` da DJI). Dois
 cartões com o mesmo nome de arquivo nunca se sobrescrevem: o segundo vira `C0001_2.MP4`.
 
@@ -178,6 +186,36 @@ nome e comentário, e você aprova.
   removida, porque o original continua no cartão. Rodar o mesmo `importar` de novo continua de onde
   parou.
 
+## Exemplo: material baixado (WeTransfer, Drive, WhatsApp)
+
+O cliente mandou um zip e uns vídeos soltos, e está tudo na pasta Downloads:
+
+```
+~/Downloads/
+├── wetransfer_vitta_2026-12-03.zip
+├── IMG_2041.MOV
+├── IMG_2042.MOV
+└── IMG_2042 (1).MOV      ← baixado duas vezes
+```
+
+Pelo Claude, basta dizer: *"organiza o que eu baixei hoje em Downloads, é do cliente Vitta, joga no
+SSD"*. Prompts completos para copiar e colar (Mac e Windows) estão em
+[docs/PROMPTS.md](docs/PROMPTS.md). No terminal:
+
+```bash
+raw-organize novo "Loja Vitta" --tipo cliente --cliente Vitta --pasta /Volumes/SSD/LOJA_VITTA --layout selecao
+cd /Volumes/SSD/LOJA_VITTA
+raw-organize importar ~/Downloads/wetransfer_vitta_2026-12-03.zip ~/Downloads/IMG_*.MOV
+raw-organize analisar
+raw-organize organizar            # só mostra o plano
+raw-organize organizar --aplicar  # move de verdade
+open _REVIEW/relatorio.html       # Windows: start _REVIEW\relatorio.html
+```
+
+O `importar` **copia**: a pasta Downloads fica intacta. O zip é extraído no projeto e o original vai
+para `99_OUTROS/ZIPS/`. O `IMG_2042 (1).MOV` cai em `98_DUPLICADOS/`. Não gostou? `raw-organize
+voltar`. Arquivos `.rar` ainda não são extraídos (vão para `99_OUTROS/`); por enquanto, extraia antes.
+
 ## Google Drive
 
 Use a pasta sincronizada do **Google Drive para Desktop** como origem do `importar`. No Mac ela fica em
@@ -197,7 +235,14 @@ raw-organize voltar -p Zanca                                # desfaz a última o
 raw-organize --help
 ```
 
-No Mac, para ter o comando no terminal: `ln -s "$(pwd)/bin/raw-organize" /usr/local/bin/raw-organize`.
+Para ter o comando `raw-organize` no terminal do Mac:
+
+```bash
+git clone https://github.com/kaweraw/Raw-Organize.git ~/Raw-Organize
+echo 'alias raw-organize="$HOME/Raw-Organize/bin/raw-organize"' >> ~/.zshrc && source ~/.zshrc
+```
+
+Para atualizar depois: `git -C ~/Raw-Organize pull`.
 No Windows, use `bin\raw-organize.cmd` (Prompt de Comando/PowerShell) ou `bin/raw-organize` (Git Bash).
 
 ---
@@ -231,7 +276,7 @@ claude --plugin-dir .                    # testa o plugin local no Claude Code
 
 O CI roda os testes em Linux, Mac e Windows a cada push.
 
-Ideias e roadmap: [docs/IDEIAS.md](docs/IDEIAS.md) ·
+Prompts prontos: [docs/PROMPTS.md](docs/PROMPTS.md) · Ideias e roadmap: [docs/IDEIAS.md](docs/IDEIAS.md) ·
 Testes reais: [docs/testes/](docs/testes/)
 
 ## Licença
