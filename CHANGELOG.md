@@ -5,7 +5,23 @@ Cada versão aqui vira um release no GitHub automaticamente quando entra na `mai
 `.claude-plugin/plugin.json` (e nos outros lugares que o teste de versão aponta) e escreva a seção
 dela no topo deste arquivo.
 
+## v0.4.0 — Exporta para o Premiere Pro
+
+### Novidade
+- **`exportar` agora também gera um XML para o Adobe Premiere Pro** (`_REVIEW/premiere/<projeto>.xml`).
+  File → Import e pronto, sem plugin nem script: uma bin por categoria com os nomes aprovados,
+  rótulo de cor (selects verde, usáveis amarelo, descarte laranja), Description com o comentário,
+  Log Note com categoria e câmera, Good nos selects e a sequência "<projeto> — SELECTS".
+- `exportar --para davinci|premiere|todos`. Sem `--para`, gera os dois.
+
+### Por dentro
+- O que é comum aos editores (quais clipes, categoria, duração do quadro) saiu do `davinci.py` para o
+  `timeline.py`. A bin e as cores de cada editor continuam em `project.CATEGORIES`.
+- CI: ações no Node.js 24, teste no Python 3.9 (o que vem no Mac) e metade das execuções.
+- O workflow de release não fica mais vermelho por causa de versão antiga (v0.2.0 vira aviso).
+
 ## v0.3.3 — Memória limpa no desfazer e código arrumado
+<!-- commit: fa20e80 -->
 
 O que ficou da segunda revisão.
 

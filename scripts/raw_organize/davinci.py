@@ -12,47 +12,16 @@ from __future__ import annotations
 import csv
 import json
 import os
-import re
 import shutil
 import sys
 from fractions import Fraction
 from pathlib import Path
 from xml.sax.saxutils import escape, quoteattr
 
-from .project import CATEGORIES, REVIEW_DIR, Project, camera_label, rating_of
+from . import timeline
+from .project import CATEGORIES, REVIEW_DIR, Project
 
-BINS = [(k, c.resolve_bin, c.resolve_color) for k, c in CATEGORIES.items() if c.resolve_bin]
-
-
-def category(clip: dict) -> str | None:
-    """Categoria para o Resolve. Duplicados (cópia byte a byte) e fotos ficam de fora."""
-    if clip.get("kind") == "audio":
-        return "audio"
-    if clip.get("kind") != "video":
-        return None
-    rating = rating_of(clip, "usavel")
-    return None if rating == "duplicado" else rating
-
-
-def _items(proj: Project, include_discard: bool) -> list[dict]:
-    out = []
-    for c in sorted(proj.clips.values(), key=lambda c: (c.get("created_at") or "", c["path"])):
-        cat = category(c)
-        path = proj.abs(c["path"])
-        if not cat or (cat == "descarte" and not include_discard) or not path.exists():
-            continue
-        cam = camera_label(c, "")
-        reasons = "; ".join(c.get("reasons", [])[:3])
-        comment = " — ".join(x for x in (c.get("comment"), reasons) if x)
-        out.append({
-            "path": str(path.resolve()), "file": path.name, "dir": str(path.resolve().parent),
-            "name": c.get("display_name") or path.stem, "category": cat,
-            "comment": comment, "keywords": [x for x in (CATEGORIES[cat].label, cam) if x],
-            "good_take": cat == "select", "duration": c.get("duration") or 0,
-            "fps": c.get("fps") or 24, "has_audio": bool(c.get("has_audio")) or cat == "audio",
-            "width": c.get("width") or 1920, "height": c.get("height") or 1080,
-        })
-    return out
+BINS = [(k, c.bin, c.resolve_color) for k, c in CATEGORIES.items() if c.bin]
 
 
 # ------------------------------------------------------------------ script do Resolve
@@ -144,14 +113,6 @@ def resolve_scripts_dir() -> Path | None:
 
 # ------------------------------------------------------------------ FCPXML
 
-def _frame(fps: float) -> Fraction:
-    """Duração de um quadro. 23.976 → 1001/24000."""
-    for nominal in (24, 25, 30, 48, 50, 60, 100, 120, 240):
-        if abs(fps - nominal * 1000 / 1001) < 0.01:
-            return Fraction(1001, nominal * 1000)
-    return Fraction(1, round(fps) or 24)
-
-
 def _t(frames: int, frame: Fraction) -> str:
     v = frame * frames
     return f"{v.numerator}/{v.denominator}s" if v.denominator != 1 else f"{v.numerator}s"
@@ -159,11 +120,11 @@ def _t(frames: int, frame: Fraction) -> str:
 
 def _fcpxml(project: str, items: list[dict]) -> str:
     sel = [i for i in items if i["category"] == "select"]
-    seq_frame = _frame(sel[0]["fps"]) if sel else Fraction(1, 24)
+    seq_frame = timeline.frame(sel[0]["fps"]) if sel else Fraction(1, 24)
     formats, assets, clips = {}, [], []
     offset = 0
     for n, i in enumerate(sel, 1):
-        frame = _frame(i["fps"])
+        frame = timeline.frame(i["fps"])
         key = (i["width"], i["height"], frame)
         if key not in formats:
             formats[key] = f"r{len(formats) + 1}"
@@ -212,7 +173,7 @@ def _fcpxml(project: str, items: list[dict]) -> str:
 def export(proj: Project, include_discard: bool = False, install: bool = False) -> dict:
     out = proj.root / REVIEW_DIR / "davinci"
     out.mkdir(parents=True, exist_ok=True)
-    items = _items(proj, include_discard)
+    items = timeline.items(proj, include_discard)
     name = proj.meta.get("name") or proj.root.name
     data = {"project": name, "bins": BINS, "items": items}
     script = _SCRIPT.replace("__DATA__", repr(json.dumps(data, ensure_ascii=False)))
@@ -235,8 +196,7 @@ def export(proj: Project, include_discard: bool = False, install: bool = False) 
             result["instalado"] = None
         else:
             dest.mkdir(parents=True, exist_ok=True)
-            safe = re.sub(r'[\\/:*?"<>|]+', "-", name).strip(" .-") or "projeto"  # Windows recusa esses
-            target = dest / f"raw-organize {safe}.py"
+            target = dest / f"raw-organize {timeline.safe_name(name)}.py"
             shutil.copy2(paths["script"], target)
             result["instalado"] = str(target)
     return result

@@ -18,20 +18,21 @@ AUTO_END = "<!-- RAW-ORGANIZE:AUTO:END -->"
 class Category(NamedTuple):
     label: str                # como aparece para você (relatório, resumo, palavra-chave)
     folder: str               # pasta no projeto
-    resolve_bin: str | None   # bin no DaVinci Resolve (None: não vai para o Resolve)
+    bin: str | None           # bin no Resolve e no Premiere (None: não vai para o editor)
     resolve_color: str | None
+    premiere_label: str | None  # rótulo de cor do Premiere (os nomes dele: Mango é o laranja)
 
 
-CATEGORIES = {  # a única tabela de categorias: pastas, relatório, CLI e Resolve leem daqui
-    "select": Category("Select", "01_SELECTS", "01 SELECTS", "Green"),
-    "usavel": Category("Usável", "02_USAVEIS", "02 USÁVEIS", "Yellow"),
-    "descarte": Category("Descarte", "03_DESCARTE", "03 DESCARTE", "Orange"),
-    "audio": Category("Áudio", "04_AUDIO", "04 ÁUDIO", "Blue"),
-    "photo": Category("Foto", "05_FOTOS", None, None),
-    "especial": Category("Especial", "06_ESPECIAIS", "06 ESPECIAIS", "Purple"),  # modo especial da câmera
-    "copia": Category("Cópia", "97_COPIAS", "97 CÓPIAS", "Brown"),        # mesmo take em outra versão
-    "duplicado": Category("Duplicado", "98_DUPLICADOS", None, None),      # idêntico byte a byte
-    "other": Category("Outros", "99_OUTROS", None, None),
+CATEGORIES = {  # a única tabela de categorias: pastas, relatório, CLI, Resolve e Premiere leem daqui
+    "select": Category("Select", "01_SELECTS", "01 SELECTS", "Green", "Green"),
+    "usavel": Category("Usável", "02_USAVEIS", "02 USÁVEIS", "Yellow", "Yellow"),
+    "descarte": Category("Descarte", "03_DESCARTE", "03 DESCARTE", "Orange", "Mango"),
+    "audio": Category("Áudio", "04_AUDIO", "04 ÁUDIO", "Blue", "Blue"),
+    "photo": Category("Foto", "05_FOTOS", None, None, None),
+    "especial": Category("Especial", "06_ESPECIAIS", "06 ESPECIAIS", "Purple", "Purple"),  # modo especial da câmera
+    "copia": Category("Cópia", "97_COPIAS", "97 CÓPIAS", "Brown", "Brown"),        # mesmo take em outra versão
+    "duplicado": Category("Duplicado", "98_DUPLICADOS", None, None, None),      # idêntico byte a byte
+    "other": Category("Outros", "99_OUTROS", None, None, None),
 }
 BUCKETS = {k: c.folder for k, c in CATEGORIES.items()}
 
