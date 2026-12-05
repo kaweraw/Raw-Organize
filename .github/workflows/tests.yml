@@ -1,19 +1,29 @@
 name: tests
 on:
   push:
+    branches: [main]   # nas outras branches o pull_request já roda (evita rodar tudo em dobro)
   pull_request:
+  workflow_dispatch:
+concurrency:   # push novo cancela o run antigo da mesma branch (menos fila no Mac)
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.12"]
+        include:
+          - os: ubuntu-latest
+            python: "3.9"   # o Python que já vem no Mac (sem Homebrew) é o 3.9
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
       - name: FFmpeg (Linux)
         if: runner.os == 'Linux'
         run: |

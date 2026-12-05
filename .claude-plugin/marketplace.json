@@ -3,6 +3,7 @@
   "owner": {
     "name": "kaweraw"
   },
+  "description": "Plugin do Claude Code que organiza takes brutos de vídeo (Sony, Fuji, Canon...) em pastas por nota, com memória por projeto, desfazer e exportação para o DaVinci Resolve.",
   "plugins": [
     {
       "name": "raw-organize",
