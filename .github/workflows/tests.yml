@@ -1,7 +1,12 @@
 name: tests
 on:
   push:
+    branches: [main]   # nas outras branches o pull_request já roda (evita rodar tudo em dobro)
   pull_request:
+  workflow_dispatch:
+concurrency:   # push novo cancela o run antigo da mesma branch (menos fila no Mac)
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     strategy:
@@ -9,9 +14,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: FFmpeg (Linux)
@@ -34,3 +40,17 @@ jobs:
         if: runner.os == 'Windows'
         shell: cmd
         run: bin\raw-organize.cmd --version
+
+  python39:
+    # o Python que já vem no Mac (sem Homebrew) é o 3.9, e o wrapper promete 3.9+.
+    # O setup-python não tem 3.9 para o Ubuntu novo; o uv baixa um Python 3.9 pronto.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libarchive-tools
+      - run: curl -LsSf https://astral.sh/uv/install.sh | sh
+      - run: uv venv -p 3.9 .venv && uv pip install -p .venv pytest
+      - run: .venv/bin/python --version && .venv/bin/python -m pytest -q
+      - name: CLI pelo wrapper no 3.9
+        run: PATH="$PWD/.venv/bin:$PATH" bin/raw-organize doctor

@@ -139,7 +139,7 @@ def test_corrupt_zip_does_not_abort_the_import(tmp_path):
 
 
 def test_project_memory_and_registry(tmp_path):
-    proj = Project.create(tmp_path / "Zanca", "Zanca", "cliente", "Zanca", briefing := None)
+    proj = Project.create(tmp_path / "Zanca", "Zanca", "cliente", "Zanca", None)
     mem = proj.root / MEMORY_FILE
     assert "Cliente: **Zanca**" in mem.read_text(encoding="utf-8")
     assert "@MEMORIA.md" in (proj.root / "CLAUDE.md").read_text(encoding="utf-8")
