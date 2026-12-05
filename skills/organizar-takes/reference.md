@@ -21,7 +21,7 @@ procura o projeto na pasta atual (ou nas pastas acima). Nomes registrados aceita
 | `voltar [OP_ID]` | Desfaz a última operação, ou OP_ID e todas as posteriores |
 | `status [--json]` | Atualiza e imprime a memória (ou o estado completo em JSON) |
 | `relatorio` | Regera o relatório HTML |
-| `exportar [--para davinci] [--com-descarte] [--instalar]` | Gera em `_REVIEW/davinci/` o script do Resolve (bins por categoria, nomes, comentários, cores, Good Take, timeline dos selects), `selects.fcpxml` e `metadados.csv`. `--instalar` põe o script no menu Workspace → Scripts |
+| `exportar [--para davinci\|premiere\|todos] [--com-descarte] [--instalar]` | Padrão `todos`. **davinci:** gera em `_REVIEW/davinci/` o script do Resolve (bins por categoria, nomes, comentários, cores, Good Take, timeline dos selects), `selects.fcpxml` e `metadados.csv`; `--instalar` põe o script no menu Workspace → Scripts. **premiere:** gera `_REVIEW/premiere/<projeto>.xml` (XML do FCP 7) para File → Import: bins por categoria, rótulos de cor, Description/Log Note/Good e a sequência dos selects |
 | `doctor` | Confere FFmpeg, ffprobe, blurdetect, exiftool e a ferramenta de `.rar/.7z` |
 
 FFmpeg fora do PATH: `RAW_ORGANIZE_FFMPEG_DIR=/pasta/do/ffmpeg`. Registro de projetos em outro lugar (padrão `~/.raw-organize`): `RAW_ORGANIZE_HOME=/pasta`. Windows sem Git Bash: `bin\raw-organize.cmd`.

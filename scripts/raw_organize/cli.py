@@ -9,7 +9,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import __version__, archives, catalog, davinci, ops, probe, report
+from . import __version__, archives, catalog, davinci, ops, premiere, probe, report
 from .project import (CATEGORIES, MEMORY_FILE, Project, camera_label, load_registry, rating_of,
                       register, resolve, slugify)
 
@@ -256,6 +256,13 @@ def cmd_relatorio(a):
 
 def cmd_exportar(a):
     proj = resolve(a.projeto)
+    if a.para in ("davinci", "todos"):
+        _export_davinci(proj, a)
+    if a.para in ("premiere", "todos"):
+        _export_premiere(proj, a)
+
+
+def _export_davinci(proj, a):
     res = davinci.export(proj, include_discard=a.com_descarte, install=a.instalar)
     print(f"DaVinci Resolve: {res['clipes']} clipes ({res['selects']} selects)\n")
     print(f"  script    {res['script']}")
@@ -268,7 +275,15 @@ def cmd_exportar(a):
             print("Não achei a pasta de scripts do Resolve (ele está instalado?). Use o arquivo acima.")
     print("Como usar: abra um projeto no Resolve e rode Workspace → Scripts → o script acima\n"
           "(bins por categoria, nomes, comentários, cores e timeline dos selects).\n"
-          "Sem script: File → Import → Timeline → selects.fcpxml.")
+          "Sem script: File → Import → Timeline → selects.fcpxml.\n")
+
+
+def _export_premiere(proj, a):
+    res = premiere.export(proj, include_discard=a.com_descarte)
+    print(f"Premiere Pro: {res['clipes']} clipes ({res['selects']} selects)\n")
+    print(f"  xml       {res['xml']}\n")
+    print("Como usar: no Premiere, File → Import → o XML acima. Entra uma bin com as bins por\n"
+          "categoria (nomes, rótulos de cor, descrição, Good) e a sequência dos selects.\n")
 
 
 def cmd_doctor(a):
@@ -382,8 +397,9 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("relatorio", parents=[common], help="regera _REVIEW/relatorio.html")
     s.set_defaults(fn=cmd_relatorio)
 
-    s = sub.add_parser("exportar", parents=[common], help="exporta para o DaVinci Resolve")
-    s.add_argument("--para", choices=("davinci",), default="davinci")
+    s = sub.add_parser("exportar", parents=[common], help="exporta para o DaVinci Resolve e o Premiere Pro")
+    s.add_argument("--para", choices=("davinci", "premiere", "todos"), default="todos",
+                   help="editor de destino (padrão: os dois)")
     s.add_argument("--com-descarte", action="store_true", help="inclui a bin de descarte")
     s.add_argument("--instalar", action="store_true",
                    help="copia o script para o menu Workspace → Scripts do Resolve")

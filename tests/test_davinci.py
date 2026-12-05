@@ -7,21 +7,21 @@ from fractions import Fraction
 from pathlib import Path
 
 from conftest import needs_ffmpeg
-from raw_organize import catalog, davinci, ops
+from raw_organize import catalog, davinci, ops, timeline
 from raw_organize.project import Project
 
 
 def test_frame_duration_handles_ntsc_rates():
-    assert davinci._frame(23.976) == Fraction(1001, 24000)
-    assert davinci._frame(29.97) == Fraction(1001, 30000)
-    assert davinci._frame(25) == Fraction(1, 25)
-    assert davinci._frame(119.88) == Fraction(1001, 120000)
+    assert timeline.frame(23.976) == Fraction(1001, 24000)
+    assert timeline.frame(29.97) == Fraction(1001, 30000)
+    assert timeline.frame(25) == Fraction(1, 25)
+    assert timeline.frame(119.88) == Fraction(1001, 120000)
 
 
 def test_duplicates_and_photos_stay_out():
-    assert davinci.category({"kind": "video", "rating": "duplicado"}) is None
-    assert davinci.category({"kind": "photo"}) is None
-    assert davinci.category({"kind": "video", "rating": "descarte", "rating_override": "select"}) == "select"
+    assert timeline.category({"kind": "video", "rating": "duplicado"}) is None
+    assert timeline.category({"kind": "photo"}) is None
+    assert timeline.category({"kind": "video", "rating": "descarte", "rating_override": "select"}) == "select"
 
 
 def _script_data(script: Path) -> dict:

@@ -1,11 +1,11 @@
 {
   "name": "raw-organize",
-  "version": "0.3.3",
-  "description": "Organiza takes brutos de vídeo (cartão, SSD, zip, rar, Drive): detecta a câmera (Sony FX30/A7, Fuji, Canon...), separa selects/usáveis/descarte, revisa com subagentes e guarda a memória de cada projeto/cliente e exporta para o DaVinci Resolve.",
+  "version": "0.4.0",
+  "description": "Organiza takes brutos de vídeo (cartão, SSD, zip, rar, Drive): detecta a câmera (Sony FX30/A7, Fuji, Canon...), separa selects/usáveis/descarte, revisa com subagentes e guarda a memória de cada projeto/cliente e exporta para o DaVinci Resolve e o Premiere Pro.",
   "author": {
     "name": "kaweraw"
   },
   "repository": "https://github.com/kaweraw/raw-organize",
   "license": "MIT",
-  "keywords": ["video", "footage", "ffmpeg", "sony", "fx30", "a7", "fujifilm", "edicao", "dit", "offload"]
+  "keywords": ["video", "footage", "ffmpeg", "sony", "fx30", "a7", "fujifilm", "edicao", "dit", "offload", "davinci-resolve", "premiere-pro"]
 }

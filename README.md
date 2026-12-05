@@ -8,12 +8,13 @@
 Plugin para o Claude Code que importa, analisa e organiza takes brutos de vídeo.
 
 [![testes](https://github.com/kaweraw/Raw-Organize/actions/workflows/tests.yml/badge.svg)](https://github.com/kaweraw/Raw-Organize/actions/workflows/tests.yml)
-[![versão](https://img.shields.io/badge/versão-0.3.3-6E56CF)](https://github.com/kaweraw/Raw-Organize/releases)
+[![versão](https://img.shields.io/badge/versão-0.4.0-6E56CF)](https://github.com/kaweraw/Raw-Organize/releases)
 ![Mac e Windows](https://img.shields.io/badge/Mac%20·%20Windows%20·%20Linux-111111)
 ![DaVinci Resolve](https://img.shields.io/badge/exporta-DaVinci%20Resolve-E84A27)
+![Premiere Pro](https://img.shields.io/badge/exporta-Premiere%20Pro-9999FF)
 ![licença](https://img.shields.io/badge/licença-MIT-2EA043)
 
-[Instalar](#instalar) · [Como usar](#como-usar) · [Pastas](#como-fica-a-pasta) · [DaVinci](#davinci-resolve) · [Prompts prontos](docs/PROMPTS.md) · [Terminal](#sem-o-claude-terminal) · [Novidades](CHANGELOG.md)
+[Instalar](#instalar) · [Como usar](#como-usar) · [Pastas](#como-fica-a-pasta) · [DaVinci](#davinci-resolve) · [Premiere](#premiere-pro) · [Prompts prontos](docs/PROMPTS.md) · [Terminal](#sem-o-claude-terminal) · [Novidades](CHANGELOG.md)
 
 </div>
 
@@ -40,7 +41,7 @@ Drive.
 ✔ mede foco, contraste, exposição e áudio com FFmpeg<br>
 ✔ separa **selects**, **usáveis** e **descarte**<br>
 ✔ sugere nome e comentário pelo conteúdo<br>
-✔ exporta para o **DaVinci Resolve**
+✔ exporta para o **DaVinci Resolve** e o **Premiere Pro**
 
 </td>
 </tr>
@@ -58,7 +59,7 @@ flowchart LR
     B --> C["🔍 Analisar<br>câmera · foco · contraste · áudio"]
     C --> D["👀 Revisar com IA<br>melhores takes · nomes"]
     D --> E["📁 Organizar<br>depois do seu ok"]
-    E --> F["🎬 DaVinci Resolve<br>bins · timeline de selects"]
+    E --> F["🎬 DaVinci · Premiere<br>bins · timeline de selects"]
 ```
 
 Toda conversa começa com uma pergunta: **é cliente ou projeto pessoal?** A resposta vira a memória
@@ -130,7 +131,7 @@ Fale normalmente. Alguns exemplos:
 | *"quais os melhores takes?"* | Lista os selects com o motivo de cada um |
 | *"dá um nome pra cada take"* | Mostra a tabela Arquivo · Pasta · Nome sugerido · Comentário e aplica o que você aprovar |
 | *"esse C0012 é o bom, o cliente gostou"* | Marca como select e anota na memória |
-| *"manda pro DaVinci"* | Gera as bins e a timeline dos selects |
+| *"manda pro DaVinci"* / *"manda pro Premiere"* | Gera as bins e a timeline dos selects |
 | *"desfaz isso"* | Mostra o histórico e desfaz |
 | *"deixa a seleção mais rigorosa"* | Refaz as notas com um limiar maior |
 
@@ -151,7 +152,7 @@ Fale normalmente. Alguns exemplos:
 | `/raw-organize:revisar` | Subagentes "assistem" os takes e sugerem pasta, nome e comentário |
 | `/raw-organize:nomear` | Nome pelo conteúdo, só com sua aprovação. O arquivo no disco não muda |
 | `/raw-organize:organizar` | Pergunta o layout, mostra o plano e aplica quando você confirmar |
-| `/raw-organize:exportar` | Exporta para o DaVinci Resolve |
+| `/raw-organize:exportar` | Exporta para o DaVinci Resolve e o Premiere Pro |
 | `/raw-organize:voltar [op]` | Desfaz operações ou refaz a seleção |
 | `/raw-organize:projetos [nome]` | Lista os projetos e retoma um pela memória |
 | `/raw-organize:status` | Resumo do projeto |
@@ -174,7 +175,7 @@ LOJA_VITTA/
 ├── 97_COPIAS/         mesmo take em outra versão (cópia SDR, reexportado)
 ├── 98_DUPLICADOS/     idênticos byte a byte ("IMG_2042 (1).MOV")
 ├── 99_OUTROS/         zips e rars originais, XMLs do cartão
-├── _REVIEW/           relatório HTML, folhas de contato e arquivos do DaVinci
+├── _REVIEW/           relatório HTML, folhas de contato, arquivos do DaVinci e do Premiere
 ├── MEMORIA.md         memória do projeto: cliente, briefing, decisões
 └── CLAUDE.md          faz o Claude ler a memória quando você abre a pasta
 ```
@@ -247,6 +248,26 @@ Atualiza nome, comentário e palavras-chave dos clipes.
 
 O `--instalar` coloca o script direto no menu do Resolve. Os caminhos dos arquivos são absolutos: se
 o SSD mudar de nome, exporte de novo.
+
+---
+
+## Premiere Pro
+
+```text
+/raw-organize:exportar        ou        raw-organize exportar --para premiere
+```
+
+File → Import → `_REVIEW/premiere/<projeto>.xml`. Não precisa de plugin nem de script. Entra uma bin
+com o nome do projeto e, dentro dela:
+
+- uma bin por categoria (01 SELECTS, 02 USÁVEIS…), com os clipes já com o nome aprovado
+- rótulo de cor por categoria (selects em verde, usáveis em amarelo, descarte em laranja)
+- **Description** com o comentário e os motivos, **Log Note** com a categoria e a câmera e
+  **Good** marcado nos selects (colunas do painel Project)
+- a sequência *"<projeto> — SELECTS"*
+
+Sem `--para`, o `exportar` gera os arquivos dos dois editores. Os caminhos também são absolutos: se o
+SSD mudar de nome, exporte de novo.
 
 ---
 
@@ -339,7 +360,7 @@ raw-organize importar ~/Downloads/wetransfer_vitta.zip ~/Downloads/material.rar 
 raw-organize analisar
 raw-organize organizar             # só mostra o plano
 raw-organize organizar --aplicar   # move de verdade
-raw-organize exportar --instalar   # DaVinci Resolve
+raw-organize exportar --instalar   # DaVinci Resolve e Premiere Pro
 raw-organize voltar                # desfaz a última operação
 ```
 
@@ -367,7 +388,9 @@ scripts/raw_organize/    motor em Python (só stdlib + FFmpeg)
   archives.py  .rar e .7z pelo tar do sistema, 7-Zip, unrar ou unar
   ops.py       tudo que mexe em arquivo: importar, organizar, nomear, avaliar, desfazer
   catalog.py   analisar: registra arquivos, mede, acha duplicados e cópias, dá a nota
+  timeline.py  o que vai para o editor: clipes, categoria, quadros
   davinci.py   script do Resolve, FCPXML e CSV
+  premiere.py  XML (FCP 7) do Premiere: bins, rótulos e sequência
   project.py   estado, categorias, registro, MEMORIA.md, trava
   report.py    relatório HTML
   cli.py       subcomandos

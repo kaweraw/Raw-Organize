@@ -71,8 +71,9 @@ Referência completa dos subcomandos: [reference.md](reference.md).
    Depois: `RO organizar -p <projeto> --layout <x>` → mostre o plano → confirmação → `--aplicar`.
    Duplicados (98), cópias (97) e especiais (06) sempre vão para as pastas deles.
 8. **Fechar.** Diga onde ficou cada coisa, o id da operação para desfazer e anote na memória
-   (`RO lembrar`) as preferências que apareceram na conversa. Ofereça exportar para o DaVinci
-   Resolve (`/raw-organize:exportar`): bins por categoria, nomes, comentários e timeline dos selects.
+   (`RO lembrar`) as preferências que apareceram na conversa. Ofereça exportar para o editor
+   (`/raw-organize:exportar`, DaVinci Resolve ou Premiere Pro): bins por categoria, nomes, comentários
+   e timeline dos selects.
 
 ## Revisão com subagentes
 
