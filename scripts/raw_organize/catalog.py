@@ -23,7 +23,8 @@ def _clip_id(rel: str, size: int) -> str:
 
 def discover(proj: Project) -> int:
     """Registra arquivos novos encontrados no projeto. Retorna quantos entraram."""
-    files = [f for f in media.walk(proj.root) if f.name not in ("MEMORIA.md", "CLAUDE.md")]
+    files = media.walk(proj.root)
+    inbox = proj.root / INBOX  # o que você importou é para organizar, inclusive documentos
     groups, _ = media.group_sidecars(files)
     known = {c["path"] for c in proj.clips.values()}
     known |= {s for c in proj.clips.values() for s in c.get("sidecars", [])}
@@ -33,6 +34,8 @@ def discover(proj: Project) -> int:
         rel = proj.rel(f)
         kind = media.classify(f)
         if rel in known or kind == "junk" or f in attached:
+            continue
+        if inbox not in f.parents and media.is_work_file(f, proj.root):
             continue
         size = f.stat().st_size
         cid = _clip_id(rel, size)
@@ -278,6 +281,9 @@ def set_thresholds(proj: Project, select: int | None = None, discard: int | None
     current = {**analyze.SCORING, **(proj.meta.get("scoring") or {})}
     sel = current["select"] if select is None else select
     dis = current["discard"] if discard is None else discard
+    if not 0 <= dis <= sel <= 100:
+        raise SystemExit(f"limiar sem sentido (select≥{sel}, descarte<{dis}): "
+                         "use 0 ≤ descarte ≤ select ≤ 100.")
 
     def change() -> None:
         sc = proj.meta.setdefault("scoring", {})

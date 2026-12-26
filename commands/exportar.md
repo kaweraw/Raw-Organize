@@ -8,7 +8,7 @@ Exporte o projeto para o editor do usuário: DaVinci Resolve, Premiere Pro ou os
 Argumentos: $ARGUMENTS
 
 1. Se ainda não houve revisão nem nomes, pergunte se o usuário quer fazer antes (`/raw-organize:revisar`,
-   `/raw-organize:nomear`): o nome e o comentário aprovados vão para o Resolve.
+   `/raw-organize:nomear`): o nome e o comentário aprovados vão para o editor.
 2. Pergunte qual editor ele usa (se a memória do projeto ainda não disser), se o descarte deve ir
    junto (padrão: não) e, no Resolve, se pode instalar o script no menu.
 3. Rode `"${CLAUDE_PLUGIN_ROOT}/bin/raw-organize" exportar -p "<projeto>" --para <davinci|premiere|todos> [--com-descarte] [--instalar]`.

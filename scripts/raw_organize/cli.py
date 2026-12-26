@@ -5,6 +5,7 @@ Também funciona sozinho no terminal: `raw-organize --help`.
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import sys
 from pathlib import Path
@@ -14,6 +15,7 @@ from .project import (CATEGORIES, MEMORY_FILE, Project, camera_label, load_regis
                       register, resolve, slugify)
 
 RATINGS = ("select", "usavel", "descarte", "especial")
+KINDS = ("video", "audio", "photo")  # o que --tipos aceita
 
 
 def _print_plan(moves: list[dict], limit: int = 60) -> None:
@@ -58,8 +60,7 @@ def cmd_abrir(a):
     proj = resolve(a.nome)
     register(proj)
     print(f"# Projeto: {proj.meta['name']}\n# Pasta: {proj.root}\n")
-    mem = proj.root / MEMORY_FILE
-    print(mem.read_text(encoding="utf-8") if mem.exists() else "(sem memória)")
+    print(proj.read_memory())
 
 
 def cmd_importar(a):
@@ -73,7 +74,11 @@ def _kinds(a) -> set[str] | None:
     if getattr(a, "so_video", False):
         return {"video"}
     if getattr(a, "tipos", None):
-        return {t.strip() for t in a.tipos.split(",") if t.strip()}
+        kinds = {t.strip() for t in a.tipos.split(",") if t.strip()}
+        if kinds - set(KINDS):
+            raise SystemExit(f"--tipos não conhece: {', '.join(sorted(kinds - set(KINDS)))}. "
+                             f"Use {', '.join(KINDS)}.")
+        return kinds
     return None
 
 
@@ -87,7 +92,17 @@ def cmd_analisar(a):
     out = report.build(proj)
     print(f"[{e['id']}] analisar: {e['summary']}")
     _print_summary(proj)
+    _print_errors(proj)
     print(f"\nRelatório: {out}")
+
+
+def _print_errors(proj: Project, limit: int = 10) -> None:
+    failed = [c for c in proj.clips.values() if c.get("analysis_error")]
+    if not failed:
+        return
+    print(f"\nCOM ERRO ({len(failed)})")
+    for c in failed[:limit]:
+        print(f"  {Path(c['path']).name:<28} {c['analysis_error']}")
 
 
 SECTIONS = (  # ordem do resumo e uma explicação para as categorias que não vêm da nota
@@ -156,11 +171,7 @@ def cmd_organizar(a):
     _print_plan(moves)
     if not a.aplicar:
         print("\n(simulação — nada foi movido. Rode com --aplicar para executar.)"); return
-    e = ops.apply_plan(proj, moves)
-    if a.layout:  # só fica gravado depois de aplicar; o snapshot da operação guarda o anterior
-        proj.meta["layout"] = a.layout
-        proj.save()
-        proj.write_memory()
+    e = ops.apply_plan(proj, moves, a.layout)
     report.build(proj)
     print(f"\n[{e['id']}] organizar: {e['summary']}  ·  desfazer: raw-organize voltar {e['id']}")
 
@@ -189,7 +200,7 @@ def cmd_status(a):
         print(json.dumps({"meta": proj.meta, "root": str(proj.root), "clips": proj.clips},
                          indent=2, ensure_ascii=False)); return
     proj.write_memory()
-    print((proj.root / MEMORY_FILE).read_text(encoding="utf-8"))
+    print(proj.read_memory())
 
 
 def cmd_avaliar(a):
@@ -417,7 +428,15 @@ def main(argv: list[str] | None = None) -> None:
         except (AttributeError, ValueError):
             pass
     args = build_parser().parse_args(argv)
-    args.fn(args)
+    try:
+        args.fn(args)
+    except OSError as e:
+        if e.errno != errno.ENOSPC:
+            raise SystemExit(f"erro: {e}") from e
+        raise SystemExit("erro: disco cheio. O que já veio está registrado: libere espaço e rode "
+                         "o mesmo comando de novo.") from e
+    except RuntimeError as e:
+        raise SystemExit(f"erro: {e}") from e
 
 
 if __name__ == "__main__":

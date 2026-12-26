@@ -17,8 +17,18 @@ SIDECAR_EXT = {".xml", ".thm", ".lrv", ".srt", ".xmp", ".lrf", ".bim", ".cpi"}
 ARCHIVE_EXT = {".zip", ".rar", ".7z"}
 JUNK_NAMES = {".ds_store", "thumbs.db", "desktop.ini", ".spotlight-v100", ".trashes", ".fseventsd"}
 
+_SONY_PREVIEW_DIRS = {"sub", "thmbnl"}  # dentro de M4ROOT: proxies e miniaturas que a câmera grava
+
 # Pastas que o próprio plugin gerencia e que nunca devem ser varridas como mídia nova.
 MANAGED_DIRS = {".raw-organize", "_REVIEW", ".git"}
+# Cache, previews e auto-save que os editores criam dentro da pasta do projeto: não são takes.
+EDITOR_DIRS = {"adobe premiere pro audio previews", "adobe premiere pro video previews",
+               "adobe premiere pro auto-save", "adobe premiere pro captured and generated",
+               "adobe after effects auto-save", "media cache", "media cache files", "peak files",
+               "cacheclip", "optimizedmedia", "proxymedia"}
+# Seus arquivos de trabalho (projeto do editor, LUT, documento): o organizar não mexe neles.
+WORK_EXT = {".prproj", ".drp", ".dra", ".drt", ".aep", ".psd", ".ai", ".cube", ".pdf", ".doc",
+            ".docx", ".txt", ".md", ".rtf", ".xlsx", ".csv", ".fcpxml"}
 
 
 def classify(path: Path) -> str:
@@ -27,6 +37,8 @@ def classify(path: Path) -> str:
     low = name.lower()
     if low in JUNK_NAMES or name.startswith("._"):
         return "junk"
+    if path.parent.name.lower() in _SONY_PREVIEW_DIRS and "m4root" in (p.lower() for p in path.parts):
+        return "other"  # guardados junto, mas não são takes nem fotos
     ext = path.suffix.lower()
     if ext in VIDEO_EXT:
         return "video"
@@ -49,11 +61,16 @@ def walk(root: Path) -> list[Path]:
         rel_parts = p.relative_to(root).parts
         if any(part in skip for part in rel_parts[:-1]) or (p.is_dir() and p.name in skip):
             continue
-        if any(part.lower() in JUNK_NAMES for part in rel_parts[:-1]):
+        if any(part.lower() in JUNK_NAMES | EDITOR_DIRS for part in rel_parts[:-1]):
             continue
         if p.is_file() and not p.is_symlink():
             out.append(p)
     return out
+
+
+def is_work_file(path: Path, root: Path) -> bool:
+    """Arquivo que não é take nem veio de câmera: extensão de trabalho, ou solto na raiz do projeto."""
+    return classify(path) == "other" and (path.suffix.lower() in WORK_EXT or path.parent == root)
 
 
 _SONY_XML = re.compile(r"^(?P<stem>.+)M\d{2}$", re.IGNORECASE)

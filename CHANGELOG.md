@@ -5,7 +5,26 @@ Cada versão aqui vira um release no GitHub automaticamente quando entra na `mai
 `.claude-plugin/plugin.json` (e nos outros lugares que o teste de versão aponta) e escreva a seção
 dela no topo deste arquivo.
 
+## v0.4.1 — Reimportar o cartão sem duplicar e menos sustos
+
+### Corrigido
+- **Importar o mesmo cartão depois de organizar duplicava tudo.** Agora o que o projeto já tem (mesmo
+  nome, tamanho e data) fica de fora e só o que é novo entra.
+- Importar uma pasta que contém o próprio projeto copiava o projeto para dentro dele mesmo.
+- Organizar "no lugar" não move mais arquivos de trabalho: projetos do Premiere/Resolve, LUTs,
+  documentos, o que está solto na raiz do projeto e as pastas de cache, preview e auto-save dos editores.
+- Cartão Sony: miniaturas (`THMBNL`) não viram mais "fotos" nem os proxies (`SUB`) viram takes
+  repetidos. Vão junto para `99_OUTROS`.
+- SSD desconectado, disco cheio e FFmpeg ausente mostram uma mensagem em vez de um erro do Python.
+- O `analisar` lista os arquivos que falharam e o motivo.
+- Uma linha cortada no histórico (queda de energia) não trava mais o projeto.
+- `abrir` e `status` leem uma `MEMORIA.md` salva por editor antigo do Windows.
+- O histórico do `organizar` mostrava o layout anterior, não o aplicado.
+- `--tipos` com um nome errado (ex.: `foto`) e limiares sem sentido no `pontuar` agora dão erro.
+- Dois projetos com o mesmo nome: o segundo não esconde mais o primeiro, é recusado na criação.
+
 ## v0.4.0 — Exporta para o Premiere Pro
+<!-- commit: 12624f8 -->
 
 ### Novidade
 - **`exportar` agora também gera um XML para o Adobe Premiere Pro** (`_REVIEW/premiere/<projeto>.xml`).

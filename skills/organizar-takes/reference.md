@@ -9,7 +9,7 @@ procura o projeto na pasta atual (ou nas pastas acima). Nomes registrados aceita
 | `novo NOME --tipo cliente\|projeto [--cliente X] [--pasta P] [--layout L] [--briefing T]` | Cria o projeto, a `MEMORIA.md`, um `CLAUDE.md` que importa a memória e registra em `~/.raw-organize/projects.json` |
 | `projetos [--json]` | Lista projetos registrados (avisa se a pasta sumiu, ex.: SSD desconectado) |
 | `abrir NOME` | Mostra a pasta e a memória do projeto |
-| `importar FONTES... [--mover] [--verificar] [--so-video] [--tipos video,audio,photo]` | Copia (ou move) pastas, cartões, `.zip`, `.rar`, `.7z` (inclusive RAR em partes) ou arquivos soltos para `00_ENTRADA/`. Nunca sobrescreve; rodar de novo continua uma importação interrompida |
+| `importar FONTES... [--mover] [--verificar] [--so-video] [--tipos video,audio,photo]` | Copia (ou move) pastas, cartões, `.zip`, `.rar`, `.7z` (inclusive RAR em partes) ou arquivos soltos para `00_ENTRADA/`. Nunca sobrescreve; rodar de novo continua uma importação interrompida. O que o projeto já tem (mesmo nome, tamanho e data) não vem de novo, mesmo depois de organizado |
 | `analisar [--forcar] [--jobs N] [--sem-folhas]` | Detecta câmera, mede qualidade, acha duplicados/cópias/especiais, gera folhas de contato e `_REVIEW/relatorio.html` |
 | `organizar [--layout L] [--so-video] [--tipos video,audio,photo] [--aplicar]` | Mostra o plano de pastas; com `--aplicar`, move tudo (sidecars juntos) |
 | `nomear CLIPE "NOME" [--comentario T] [--por voce\|ia] [--no-disco]` | Nome pelo conteúdo. IA só sugere; o seu fica no relatório sem mexer no disco, a não ser com `--no-disco` |
@@ -36,7 +36,10 @@ FFmpeg fora do PATH: `RAW_ORGANIZE_FFMPEG_DIR=/pasta/do/ffmpeg`. Registro de pro
 | `date` | `2026-11-20/FX30/arquivo` | várias diárias |
 
 Em todos os layouts: `04_AUDIO/`, `05_FOTOS/`, `06_ESPECIAIS/`, `97_COPIAS/`, `98_DUPLICADOS/`,
-`99_OUTROS/` (zips originais, XMLs de cartão).
+`99_OUTROS/` (zips originais, XMLs de cartão, miniaturas `THMBNL` e proxies `SUB` da Sony).
+
+O `organizar` não mexe nos seus arquivos de trabalho (projetos do Premiere/Resolve, LUTs, documentos,
+arquivos soltos na raiz do projeto) nem nas pastas de cache, preview e auto-save dos editores.
 
 ## Estrutura criada (layout `rating`)
 
