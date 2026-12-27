@@ -66,6 +66,46 @@ def _stamp(path: Path) -> list[int] | None:
     return [st.st_size, int(st.st_mtime)]
 
 
+def _identity(name: str, size: int, mtime: float) -> tuple[str, int, int]:
+    """O que faz dois arquivos serem o mesmo sem ler o conteúdo: nome, tamanho e data de gravação."""
+    return name, size, int(mtime)
+
+
+def _already_here(proj: Project) -> set[tuple[str, int, int]]:
+    """Arquivos que o projeto já tem, onde quer que o `organizar` os tenha posto."""
+    here = set()
+    for clip in proj.clips.values():
+        for rel, name in [(clip["path"], clip.get("original_name"))] + [(s, None) for s in clip.get("sidecars", [])]:
+            path = proj.abs(rel)
+            try:
+                st = path.stat()
+            except OSError:
+                continue  # apagado por você: pode vir de novo
+            here.add(_identity(name or path.name, st.st_size, st.st_mtime))
+    return here
+
+
+def _already_imported(rec: "Recorder", files: dict[Path, tuple[int, float | None]]) -> set[Path]:
+    """Quais de {arquivo: (tamanho, data)} o projeto já tem. O sidecar acompanha o vídeo dono dele,
+    mesmo que o organizar o tenha renomeado por causa de um nome repetido."""
+    have = {p for p, (size, mtime) in files.items()
+            if mtime is not None and _identity(p.name, size, mtime) in rec.here}
+    owners = {(p.parent, media.sidecar_key(p)) for p in have if media.classify(p) == "video"}
+    return have | {p for p in files
+                   if media.classify(p) == "sidecar" and (p.parent, media.sidecar_key(p)) in owners}
+
+
+def _stats(paths: list[Path]) -> dict[Path, tuple[int, float]]:
+    return {p: (st.st_size, st.st_mtime) for p, st in ((p, p.stat()) for p in paths)}
+
+
+def _zip_mtime(info: zipfile.ZipInfo) -> float | None:
+    try:
+        return time.mktime(info.date_time + (0, 0, -1))
+    except (OverflowError, ValueError):
+        return None
+
+
 def _zip_members(zf: zipfile.ZipFile, dest: Path):
     """Itera os membros válidos de um zip, bloqueando caminhos que escapam da pasta (zip slip)."""
     dest = dest.resolve()
@@ -83,11 +123,12 @@ def _write_member(zf: zipfile.ZipFile, info: zipfile.ZipInfo, target: Path) -> N
     target.parent.mkdir(parents=True, exist_ok=True)
     with zf.open(info) as src, target.open("wb") as dst:
         shutil.copyfileobj(src, dst, 8 * 1024 * 1024)
-    try:  # a data de gravação vira a data do arquivo (grupos de take, pastas por data)
-        ts = time.mktime(info.date_time + (0, 0, -1))
-        os.utime(target, (ts, ts))
-    except (OverflowError, ValueError, OSError):
-        pass
+    ts = _zip_mtime(info)  # a data de gravação vira a data do arquivo (grupos de take, pastas por data)
+    if ts is not None:
+        try:
+            os.utime(target, (ts, ts))
+        except (OverflowError, ValueError, OSError):
+            pass
 
 
 def _remove_empty_dirs(root: Path, stop: Path) -> None:
@@ -150,6 +191,7 @@ class Recorder:
         self.id = new_op_id()
         self.actions: list[dict] = []
         self.inflight: dict | None = None
+        self.here: set[tuple[str, int, int]] = set()  # o que o projeto já tem (importar não repete)
         self.finished = False
         proj.snapshot(self.id)
         self.path = proj.state / PENDING
@@ -252,6 +294,10 @@ def _wanted_filter(paths: list[Path], kinds: set[str] | None):
     return wanted
 
 
+COUNT_LABELS = {"copiados": "copiados", "movidos": "movidos", "extraidos": "extraídos",
+                "ja_estavam": "já estavam", "compactados_com_erro": "compactados com erro"}
+
+
 def _source_label(proj: Project, key: str, name: str) -> str:
     """Mesma origem → mesma pasta (permite retomar). Origem nova com nome repetido → nome_2."""
     sources = proj.meta.setdefault("sources", {})
@@ -289,6 +335,7 @@ def ingest(proj: Project, sources: list[Path], mode: str = "copy", verify: bool 
 
     - cópia nunca sobrescreve: se o destino existe e é diferente, ganha sufixo _2;
     - se o destino existe e é o mesmo arquivo (tamanho + data), pula: dá para retomar uma importação;
+    - o mesmo vale para o que já foi organizado: reimportar o cartão traz só o que é novo;
     - zips dentro do projeto são extraídos no lugar; fora, vão para 00_ENTRADA.
     """
     missing = [str(s) for s in sources if not Path(s).expanduser().exists()]
@@ -299,6 +346,7 @@ def ingest(proj: Project, sources: list[Path], mode: str = "copy", verify: bool 
     tracked = {c["path"] for c in proj.clips.values()}
     shutil.rmtree(proj.state / TMP_DIR, ignore_errors=True)  # sobra de extração interrompida
     with Recorder(proj, "importar") as rec:
+        rec.here = _already_here(proj)
         for root, only in _expand_sources(sources):
             inside = root == proj.root or proj.root in root.parents
             key = str(root) if only is None else f"{root}|soltos"
@@ -310,7 +358,10 @@ def ingest(proj: Project, sources: list[Path], mode: str = "copy", verify: bool 
                 if hint:
                     proj.meta["sources"][key]["camera_hint"] = hint
             files = only if only is not None else list(media.walk(root))
+            if not inside:  # a origem pode conter a própria pasta do projeto
+                files = [f for f in files if proj.root not in f.parents]
             wanted = _wanted_filter(files, kinds)
+            have = set() if inside else _already_imported(rec, _stats([f for f in files if wanted(f)]))
             for f in files:
                 kind = media.classify(f)
                 if kind == "archive":
@@ -323,6 +374,9 @@ def ingest(proj: Project, sources: list[Path], mode: str = "copy", verify: bool 
                     _extract(proj, rec, f, dest, kinds, counts)
                     continue
                 if inside or not wanted(f):
+                    continue
+                if f in have:
+                    counts["ja_estavam"] += 1
                     continue
                 dst = base / f.relative_to(root)
                 if dst.exists():
@@ -341,7 +395,7 @@ def ingest(proj: Project, sources: list[Path], mode: str = "copy", verify: bool 
                         raise RuntimeError(f"Verificação falhou ao copiar {f}")
                     counts["copiados"] += 1
                 rec.done()
-        summary = ", ".join(f"{v} {k.replace('_', ' ')}" for k, v in counts.items() if v) or "nada novo"
+        summary = ", ".join(f"{v} {COUNT_LABELS[k]}" for k, v in counts.items() if v) or "nada novo"
         if verify and counts["copiados"]:
             summary += " (checksum verificado)"
         return rec.finish(summary)
@@ -363,10 +417,14 @@ def _extract(proj: Project, rec: Recorder, archive: Path, dest: Path, kinds, cou
             _archive_failed(archive, e, counts)
             return
         wanted = _wanted_filter([t for _, t in members], kinds)
+        members = [(i, t) for i, t in members if wanted(t)]
+        have = _already_imported(rec, {t: (i.file_size, _zip_mtime(i)) for i, t in members})
         for info, target in members:
-            if wanted(target):
-                _put_extracted(proj, rec, archive, target, info.file_size,
-                               lambda t: _write_member(zf, info, t), counts)
+            if target in have:
+                counts["ja_estavam"] += 1
+                continue
+            _put_extracted(proj, rec, archive, target, info.file_size,
+                           lambda t: _write_member(zf, info, t), counts)
 
 
 def _archive_failed(archive: Path, error: Exception, counts: dict) -> None:
@@ -406,10 +464,15 @@ def _extract_external(proj: Project, rec: Recorder, archive: Path, dest: Path, k
             return
         files = media.walk(tmp)
         wanted = _wanted_filter(files, kinds)
-        for f in files:
-            if wanted(f):
-                _put_extracted(proj, rec, archive, dest / f.relative_to(tmp), f.stat().st_size,
-                               lambda t: shutil.move(str(f), t), counts)
+        found = {dest / f.relative_to(tmp): f for f in files if wanted(f)}
+        stats = _stats(list(found.values()))
+        have = _already_imported(rec, {target: stats[f] for target, f in found.items()})
+        for target, f in found.items():
+            if target in have:
+                counts["ja_estavam"] += 1
+                continue
+            _put_extracted(proj, rec, archive, target, stats[f][0],
+                           lambda t: shutil.move(str(f), t), counts)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -508,14 +571,15 @@ def _apply_moves(proj: Project, rec: Recorder, moves: list[dict]) -> None:
             clip["path"] = m["dst"]
 
 
-def apply_plan(proj: Project, moves: list[dict], kind: str = "organizar") -> dict:
-    with Recorder(proj, kind) as rec:
+def apply_plan(proj: Project, moves: list[dict], layout: str | None = None) -> dict:
+    with Recorder(proj, "organizar") as rec:
         _apply_moves(proj, rec, moves)
         _remove_empty_dirs(proj.root / INBOX, proj.root)
         for a in rec.actions:  # limpa pastas de origem que ficaram vazias (cartão copiado, zip extraído)
             _prune_up(proj.abs(a["src"]).parent, proj.root)
-        layout = proj.meta.get("layout", "rating")
-        return rec.finish(f"{len(rec.actions)} arquivos movidos (layout {layout})")
+        if layout:  # só fica gravado depois de mover; o snapshot da operação guarda o anterior
+            proj.meta["layout"] = layout
+        return rec.finish(f"{len(rec.actions)} arquivos movidos (layout {proj.meta.get('layout', 'rating')})")
 
 
 # ------------------------------------------------------------------ desfazer

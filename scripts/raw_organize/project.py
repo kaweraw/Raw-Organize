@@ -145,7 +145,11 @@ def _find(name_or_path: str | None) -> "Project":
         partial = [n for n in reg if low in n.lower()]
         hit = exact or partial
         if len(hit) == 1:
-            return Project(Path(reg[hit[0]]["path"]))
+            path = Path(reg[hit[0]]["path"])
+            if not (path / STATE_DIR).is_dir():
+                raise SystemExit(f"Não achei o projeto '{hit[0]}' em {path}. O SSD está conectado? "
+                                 "Se a pasta mudou de lugar, passe o caminho novo em --projeto.")
+            return Project(path)
         if len(hit) > 1:
             raise SystemExit(f"Mais de um projeto bate com '{name_or_path}': {', '.join(hit)}")
         raise SystemExit(f"Projeto '{name_or_path}' não encontrado. Use `raw-organize projetos`.")
@@ -192,6 +196,10 @@ class Project:
         proj = cls(root)
         if proj.state.exists():
             raise SystemExit(f"Já existe um projeto em {root}.")
+        for other, data in load_registry()["projects"].items():
+            if other.lower() == name.lower() and (Path(data["path"]) / STATE_DIR).is_dir():
+                raise SystemExit(f"Já existe um projeto chamado '{other}' em {data['path']}. "
+                                 f"Use outro nome (ex.: '{name} 2').")
         (proj.state / "snapshots").mkdir(parents=True)
         proj._meta = {
             "version": 1,
@@ -255,11 +263,23 @@ class Project:
         p = self.state / "journal.jsonl"
         if not p.exists():
             return []
-        return [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()]
+        entries = []
+        for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                entries.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue  # linha cortada (queda de energia): o resto do histórico continua valendo
+        return entries
 
     def append_journal(self, entry: dict) -> None:
-        with (self.state / "journal.jsonl").open("a", encoding="utf-8") as f:
-            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        p = self.state / "journal.jsonl"
+        lead = ""
+        if p.exists() and p.stat().st_size:
+            with p.open("rb") as f:
+                f.seek(-1, os.SEEK_END)
+                lead = "" if f.read(1) == b"\n" else "\n"  # não cola na linha que ficou cortada
+        with p.open("a", encoding="utf-8") as f:
+            f.write(lead + json.dumps(entry, ensure_ascii=False) + "\n")
 
     def rewrite_journal(self, entries: list[dict]) -> None:
         _atomic_write(self.state / "journal.jsonl", "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in entries))
@@ -289,6 +309,10 @@ class Project:
         return True
 
     # ---- memória
+    def read_memory(self) -> str:
+        path = self.root / MEMORY_FILE
+        return _read_memory(path) if path.exists() else "(sem memória)"
+
     def write_memory(self, intro_notes: str | None = None) -> Path:
         path = self.root / MEMORY_FILE
         auto = self._render_auto()

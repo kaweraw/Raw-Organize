@@ -8,7 +8,7 @@
 Plugin para o Claude Code que importa, analisa e organiza takes brutos de vídeo.
 
 [![testes](https://github.com/kaweraw/Raw-Organize/actions/workflows/tests.yml/badge.svg)](https://github.com/kaweraw/Raw-Organize/actions/workflows/tests.yml)
-[![versão](https://img.shields.io/badge/versão-0.4.0-6E56CF)](https://github.com/kaweraw/Raw-Organize/releases)
+[![versão](https://img.shields.io/badge/versão-0.4.1-6E56CF)](https://github.com/kaweraw/Raw-Organize/releases)
 ![Mac e Windows](https://img.shields.io/badge/Mac%20·%20Windows%20·%20Linux-111111)
 ![DaVinci Resolve](https://img.shields.io/badge/exporta-DaVinci%20Resolve-E84A27)
 ![Premiere Pro](https://img.shields.io/badge/exporta-Premiere%20Pro-9999FF)
@@ -327,6 +327,9 @@ A tabela completa está em [`reference.md`](skills/organizar-takes/reference.md)
 - Cada arquivo é registrado enquanto é copiado. Se a energia cair ou você der <kbd>Ctrl</kbd>+<kbd>C</kbd>
   no meio de um cartão de 64 GB, o próximo comando avisa e registra o que veio. Rodar o mesmo
   `importar` de novo continua de onde parou.
+- Importar o mesmo cartão depois, mesmo com o projeto já organizado, traz só o que é novo.
+- O `organizar` não mexe nos seus arquivos de trabalho (projetos do Premiere/Resolve, LUTs,
+  documentos, o que está solto na raiz) nem no cache e auto-save dos editores.
 
 </details>
 

@@ -17,4 +17,5 @@ Argumentos: $ARGUMENTS
 3. Rode `"${CLAUDE_PLUGIN_ROOT}/bin/raw-organize" importar <origens...> -p "<projeto>" [--verificar] [--mover]`.
 4. Diga quantos arquivos entraram, o id da operação e siga para `/raw-organize:analisar` se o usuário quiser.
 5. Se a importação for interrompida, nada se perde: rodar o mesmo comando de novo continua de onde parou,
-   e `/raw-organize:voltar <op>` limpa o que veio.
+   e `/raw-organize:voltar <op>` limpa o que veio. Importar o mesmo cartão outra vez, mesmo com o projeto
+   já organizado, traz só o que é novo.

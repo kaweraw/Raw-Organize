@@ -1,2 +1,2 @@
 """raw-organize: organiza takes brutos de vídeo (cartão, SSD, zip) para edição."""
-__version__ = "0.4.0"
+__version__ = "0.4.1"
